@@ -50,6 +50,20 @@ export function parseRp(input: string): number {
   return digits ? parseInt(digits, 10) : 0;
 }
 
+/** Memformat string angka atau number menjadi format ribuan dengan titik (cth: "50000" -> "50.000") */
+export function formatRibuan(input: string | number | undefined | null): string {
+  if (input === undefined || input === null) return "";
+  if (typeof input === "number") {
+    if (isNaN(input)) return "";
+    return new Intl.NumberFormat("id-ID").format(Math.round(input));
+  }
+  const digits = input.replace(/[^0-9]/g, "");
+  if (!digits) return "";
+  const num = parseInt(digits, 10);
+  if (isNaN(num)) return "";
+  return new Intl.NumberFormat("id-ID").format(num);
+}
+
 export function daftarBulanTerakhir(n: number): string[] {
   const out: string[] = [];
   const d = new Date();

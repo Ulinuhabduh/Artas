@@ -8,12 +8,16 @@ import {
   deleteAccountFromCloud,
   deleteBudgetFromCloud,
   deleteCategoryFromCloud,
+  deleteDebtFromCloud,
   deleteGoalFromCloud,
+  deleteRecurringFromCloud,
   deleteTransactionFromCloud,
   pushAccount,
   pushBudget,
   pushCategory,
+  pushDebt,
   pushGoal,
+  pushRecurring,
   pushTransaction,
   pushTransactionsBulk,
 } from "@/lib/sync";
@@ -21,9 +25,12 @@ import type {
   Akun,
   Anggaran,
   Kategori,
+  RiwayatBayarUtang,
   Target,
   TipeTransaksi,
   Transaksi,
+  TransaksiBerulang,
+  UtangPiutang,
 } from "@/lib/types";
 import { bulanDariTanggal } from "@/lib/format";
 
@@ -34,6 +41,8 @@ export interface FundState {
   transactions: Transaksi[];
   budgets: Anggaran[];
   goals: Target[];
+  recurring: TransaksiBerulang[];
+  debts: UtangPiutang[];
 }
 
 const AWAL: FundState = {
@@ -43,9 +52,11 @@ const AWAL: FundState = {
   transactions: [],
   budgets: [],
   goals: [],
+  recurring: [],
+  debts: [],
 };
 
-const CACHE_KEY = "fund_local_cache_v1";
+const CACHE_KEY = "fund_local_cache_v2";
 
 // Cache in-memory singleton lintas navigasi rute halaman
 let memoryCache: FundState = { ...AWAL };
@@ -65,6 +76,8 @@ function bacaCacheLokal(): FundState | null {
         transactions: Array.isArray(d.transactions) ? d.transactions : [],
         budgets: Array.isArray(d.budgets) ? d.budgets : [],
         goals: Array.isArray(d.goals) ? d.goals : [],
+        recurring: Array.isArray(d.recurring) ? d.recurring : [],
+        debts: Array.isArray(d.debts) ? d.debts : [],
       };
     }
   } catch {
@@ -84,6 +97,8 @@ function simpanCacheLokal(s: FundState) {
         transactions: s.transactions,
         budgets: s.budgets,
         goals: s.goals,
+        recurring: s.recurring,
+        debts: s.debts,
       })
     );
   } catch {
@@ -92,12 +107,14 @@ function simpanCacheLokal(s: FundState) {
 }
 
 async function muatSemua(): Promise<Omit<FundState, "siap">> {
-  const [accounts, categories, transactions, budgets, goals] = await Promise.all([
+  const [accounts, categories, transactions, budgets, goals, recurring, debts] = await Promise.all([
     db.accounts.toArray(),
     db.categories.toArray(),
     db.transactions.orderBy("tanggal").reverse().toArray(),
     db.budgets.toArray(),
     db.goals.toArray(),
+    db.recurring.toArray(),
+    db.debts.toArray(),
   ]);
   return {
     accounts: accounts.length ? accounts : AKUN_BAWAAN,
@@ -105,6 +122,8 @@ async function muatSemua(): Promise<Omit<FundState, "siap">> {
     transactions: transactions ?? [],
     budgets: budgets ?? [],
     goals: goals ?? [],
+    recurring: recurring ?? [],
+    debts: debts ?? [],
   };
 }
 
@@ -116,9 +135,34 @@ async function pastikanSeed() {
     ]);
     if (jmlKat === 0) {
       await db.categories.bulkPut(KATEGORI_BAWAAN);
+    } else {
+      // Pastikan kategori bawaan "Kos (Tempat Tinggal)" otomatis tersedia untuk pengguna lama
+      const adaKos = await db.categories.get("kat-kos");
+      if (!adaKos) {
+        const katKos = KATEGORI_BAWAAN.find((k) => k.id === "kat-kos");
+        if (katKos) {
+          await db.categories.put(katKos);
+          void pushCategory(katKos);
+        }
+      }
     }
     if (jmlAkun === 0) {
       await db.accounts.bulkPut(AKUN_BAWAAN);
+    } else {
+      // Pastikan akun-akun penyimpanan saldo penting (Debit, DANA, GoPay) juga tersedia jika pengguna lama hanya punya akun tunai bawaan
+      for (const a of AKUN_BAWAAN) {
+        const ada = await db.accounts.get(a.id);
+        if (!ada) {
+          const allAccs = await db.accounts.toArray();
+          const adaMirip = allAccs.some(
+            (item) => item.name.toLowerCase().trim() === a.name.toLowerCase().trim()
+          );
+          if (!adaMirip) {
+            await db.accounts.put(a);
+            void pushAccount(a);
+          }
+        }
+      }
     }
   } catch (err) {
     console.warn("Gagal inisialisasi data bawaan:", err);
@@ -142,6 +186,8 @@ export function useFund() {
         transactions: d.transactions,
         budgets: d.budgets,
         goals: d.goals,
+        recurring: d.recurring,
+        debts: d.debts,
       };
       memoryCache = sBaru;
       memoryLoaded = true;
@@ -179,6 +225,8 @@ export function useFund() {
             transactions: d.transactions,
             budgets: d.budgets,
             goals: d.goals,
+            recurring: d.recurring,
+            debts: d.debts,
           };
           memoryCache = sBaru;
           memoryLoaded = true;
@@ -314,6 +362,14 @@ export function useFund() {
     beriTahuBerubah();
     void pushAccount(item);
   }
+  async function ubahAkun(id: string, d: Partial<Omit<Akun, "id">>) {
+    const lama = await db.accounts.get(id);
+    if (!lama) return;
+    const baru: Akun = { ...lama, ...d };
+    await db.accounts.put(baru);
+    beriTahuBerubah();
+    void pushAccount(baru);
+  }
   async function hapusAkun(id: string) {
     const dipakai = state.transactions.some((t) => t.akunId === id);
     if (dipakai) throw new Error("Akun masih dipakai transaksi, tidak bisa dihapus.");
@@ -382,14 +438,213 @@ export function useFund() {
     void pushGoal(item);
   }
 
+  // ---- Aksi Transaksi Berulang & Rutin ----
+  async function tambahBerulang(d: Omit<TransaksiBerulang, "id" | "createdAt">) {
+    const item: TransaksiBerulang = { ...d, id: uid("rec-"), createdAt: Date.now() };
+    await db.recurring.add(item);
+    beriTahuBerubah();
+    void pushRecurring(item);
+  }
+
+  async function ubahBerulang(id: string, d: Omit<TransaksiBerulang, "id" | "createdAt">) {
+    const lama = await db.recurring.get(id);
+    const item: TransaksiBerulang = {
+      ...d,
+      id,
+      createdAt: lama?.createdAt ?? Date.now(),
+    };
+    await db.recurring.put(item);
+    beriTahuBerubah();
+    void pushRecurring(item);
+  }
+
+  async function hapusBerulang(id: string) {
+    await db.recurring.delete(id);
+    beriTahuBerubah();
+    await deleteRecurringFromCloud(id);
+  }
+
+  async function toggleAktifBerulang(id: string) {
+    const r = await db.recurring.get(id);
+    if (!r) return;
+    const item: TransaksiBerulang = { ...r, aktif: !r.aktif };
+    await db.recurring.put(item);
+    beriTahuBerubah();
+    void pushRecurring(item);
+  }
+
+  /** Catat instan transaksi rutin ke riwayat transaksi */
+  async function catatTransaksiRutin(id: string, tanggal?: string) {
+    const r = await db.recurring.get(id);
+    if (!r) return;
+    const today = tanggal || new Date().toISOString().slice(0, 10);
+
+    // 1. Buat transaksi
+    await tambahTransaksi({
+      tanggal: today,
+      type: r.tipe,
+      jumlah: r.jumlah,
+      kategoriId: r.kategoriId,
+      akunId: r.akunId,
+      catatan: `[Rutin] ${r.nama}${r.catatan ? ` - ${r.catatan}` : ""}`,
+    });
+
+    // 2. Perbarui field terakhirDicatat pada recurring
+    const itemUpdated: TransaksiBerulang = {
+      ...r,
+      terakhirDicatat: today,
+    };
+    await db.recurring.put(itemUpdated);
+    beriTahuBerubah();
+    void pushRecurring(itemUpdated);
+  }
+
+  // ---- Aksi Utang & Piutang ----
+  async function tambahUtang(
+    d: Omit<UtangPiutang, "id" | "createdAt" | "terbayar" | "riwayat" | "status"> & {
+      terbayarAwal?: number;
+      catatKeTransaksi?: boolean;
+    }
+  ) {
+    const terbayar = Math.min(d.totalNominal, Math.max(0, d.terbayarAwal || 0));
+    const status = terbayar >= d.totalNominal ? "lunas" : "belum_lunas";
+    const item: UtangPiutang = {
+      id: uid("dbt-"),
+      tipe: d.tipe,
+      pihak: d.pihak,
+      totalNominal: d.totalNominal,
+      terbayar,
+      tanggalMulai: d.tanggalMulai,
+      tenggat: d.tenggat,
+      status,
+      catatan: d.catatan,
+      akunId: d.akunId,
+      riwayat:
+        terbayar > 0
+          ? [
+              {
+                id: uid("rwt-"),
+                tanggal: d.tanggalMulai,
+                jumlah: terbayar,
+                akunId: d.akunId,
+                catatan: "Pembayaran awal saat dicatat",
+                createdAt: Date.now(),
+              },
+            ]
+          : [],
+      createdAt: Date.now(),
+    };
+
+    // Jika catatKeTransaksi diaktifkan dan ada akunId yang dipilih
+    if (d.catatKeTransaksi && d.akunId) {
+      await tambahTransaksi({
+        tanggal: d.tanggalMulai,
+        type: d.tipe === "utang" ? "income" : "expense",
+        jumlah: d.totalNominal,
+        kategoriId: d.tipe === "utang" ? "kat-lain-masuk" : "kat-lain-keluar",
+        akunId: d.akunId,
+        catatan: `${d.tipe === "utang" ? "Penerimaan pinjaman dari" : "Peminjaman dana ke"} ${d.pihak}`,
+      });
+    }
+
+    await db.debts.add(item);
+    beriTahuBerubah();
+    void pushDebt(item);
+  }
+
+  async function ubahUtang(id: string, d: Partial<UtangPiutang>) {
+    const lama = await db.debts.get(id);
+    if (!lama) return;
+    const totalNominal = d.totalNominal ?? lama.totalNominal;
+    const terbayar = d.terbayar ?? lama.terbayar;
+    const status =
+      d.status ?? (terbayar >= totalNominal ? "lunas" : "belum_lunas");
+
+    const item: UtangPiutang = {
+      ...lama,
+      ...d,
+      id,
+      totalNominal,
+      terbayar,
+      status,
+      createdAt: lama.createdAt || Date.now(),
+    };
+    await db.debts.put(item);
+    beriTahuBerubah();
+    void pushDebt(item);
+  }
+
+  async function hapusUtang(id: string) {
+    await db.debts.delete(id);
+    beriTahuBerubah();
+    await deleteDebtFromCloud(id);
+  }
+
+  async function bayarCicilanUtang(
+    id: string,
+    jumlah: number,
+    tanggal: string,
+    akunId?: string,
+    catatan?: string,
+    catatKeTransaksi = true
+  ) {
+    const d = await db.debts.get(id);
+    if (!d) return;
+
+    const sisa = Math.max(0, d.totalNominal - d.terbayar);
+    const nominalBayar = Math.min(jumlah, sisa > 0 ? sisa : jumlah);
+    const terbayarBaru = d.terbayar + nominalBayar;
+    const lunas = terbayarBaru >= d.totalNominal;
+
+    const riwayatBaru: RiwayatBayarUtang = {
+      id: uid("rwt-"),
+      tanggal,
+      jumlah: nominalBayar,
+      akunId,
+      catatan,
+      createdAt: Date.now(),
+    };
+
+    // Jika catatKeTransaksi diaktifkan & akunId diisi:
+    // Utang dibayar: kas keluar (expense)
+    // Piutang dibayar: kas masuk (income)
+    if (catatKeTransaksi && akunId) {
+      await tambahTransaksi({
+        tanggal,
+        type: d.tipe === "utang" ? "expense" : "income",
+        jumlah: nominalBayar,
+        kategoriId: d.tipe === "utang" ? "kat-lain-keluar" : "kat-lain-masuk",
+        akunId,
+        catatan: `${d.tipe === "utang" ? "Bayar cicilan utang ke" : "Terima cicilan piutang dari"} ${d.pihak}${
+          catatan ? ` (${catatan})` : ""
+        }`,
+      });
+    }
+
+    const itemUpdated: UtangPiutang = {
+      ...d,
+      terbayar: terbayarBaru,
+      status: lunas ? "lunas" : "belum_lunas",
+      riwayat: [...(d.riwayat || []), riwayatBaru],
+    };
+
+    await db.debts.put(itemUpdated);
+    beriTahuBerubah();
+    void pushDebt(itemUpdated);
+  }
+
   async function hapusSemua() {
     await db.transaction(
       "rw",
-      db.accounts,
-      db.categories,
-      db.transactions,
-      db.budgets,
-      db.goals,
+      [
+        db.accounts,
+        db.categories,
+        db.transactions,
+        db.budgets,
+        db.goals,
+        db.recurring,
+        db.debts,
+      ],
       async () => {
         await Promise.all([
           db.accounts.clear(),
@@ -397,6 +652,8 @@ export function useFund() {
           db.transactions.clear(),
           db.budgets.clear(),
           db.goals.clear(),
+          db.recurring.clear(),
+          db.debts.clear(),
         ]);
         await db.accounts.bulkPut(AKUN_BAWAAN);
         await db.categories.bulkPut(KATEGORI_BAWAAN);
@@ -417,6 +674,8 @@ export function useFund() {
       transactions: [],
       budgets: [],
       goals: [],
+      recurring: [],
+      debts: [],
     };
     memoryCache = resetState;
     memoryLoaded = true;
@@ -438,6 +697,7 @@ export function useFund() {
     hapusTransaksi,
     transfer,
     tambahAkun,
+    ubahAkun,
     hapusAkun,
     tambahKategori,
     hapusKategori,
@@ -447,6 +707,15 @@ export function useFund() {
     ubahTarget,
     hapusTarget,
     nabungTarget,
+    tambahBerulang,
+    ubahBerulang,
+    hapusBerulang,
+    toggleAktifBerulang,
+    catatTransaksiRutin,
+    tambahUtang,
+    ubahUtang,
+    hapusUtang,
+    bayarCicilanUtang,
     hapusSemua,
   };
 }

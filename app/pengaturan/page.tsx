@@ -1,21 +1,24 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useFund } from "@/hooks/useFund";
 import { useAuth } from "@/hooks/useAuth";
 import { uploadLocalToSupabase, downloadSupabaseToLocal, getLastSyncTime } from "@/lib/sync";
-import { Card, Field, Input, JudulHalaman, Kosong, Select, Tombol, TombolIkon } from "@/components/ui";
+import { Card, Field, Input, InputRupiah, JudulHalaman, Kosong, Select, Tombol, TombolIkon } from "@/components/ui";
 import { KatIcon, DAFTAR_IKON_KAT, IDownload, IUpload, ITrash, IPlus, IShield, IDatabase, ICloud, IUser, ILogOut } from "@/components/icons";
 import { LABEL_AKUN } from "@/lib/types";
 import type { TipeAkun } from "@/lib/types";
-import { formatRp, formatWaktu, parseRp } from "@/lib/format";
+import { formatWaktu, parseRp } from "@/lib/format";
 import { exportCSVRingkasan, exportCSVTransaksi, exportJSON, importJSONFile, type ModeImpor } from "@/lib/backup";
 import { beriTahuBerubah } from "@/lib/db";
+import { usePrivacy } from "@/lib/privacy";
 
 const WARNA = ["#16a34a", "#059669", "#0d9488", "#f59e0b", "#3b82f6", "#8b5cf6", "#eab308", "#ef4444", "#ec4899", "#6366f1", "#64748b", "#14b8a6"];
 
 export default function PengaturanPage() {
   const fund = useFund();
+  const { formatUang } = usePrivacy();
   const fileRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<ModeImpor>("gabung");
   const [pesan, setPesan] = useState("");
@@ -189,12 +192,40 @@ export default function PengaturanPage() {
         <Card indeks={2}>
           <div className="mb-3 flex items-center justify-between">
             <h3 className="font-display text-base font-bold text-white">Akun & Dompet</h3>
-            <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-300">
-              {fund.accounts.length} Akun
-            </span>
+            <div className="flex items-center gap-2">
+              <Link href="/dompet" className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 hover:underline">
+                Buka Dompet →
+              </Link>
+              <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-300">
+                {fund.accounts.length} Akun
+              </span>
+            </div>
           </div>
 
           <form onSubmit={tambahAkun} className="mb-4 grid gap-2.5 rounded-xl border border-white/[0.06] bg-slate-900/40 p-3">
+            <div className="flex flex-wrap gap-1 mb-0.5">
+              {["BCA", "Mandiri", "BRI", "BNI", "Jago", "DANA", "GoPay", "OVO", "ShopeePay", "Tunai"].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => {
+                    if (["BCA", "Mandiri", "BRI", "BNI", "Jago"].includes(p)) {
+                      setNamaAkun(p === "BCA" ? "Kartu Debit BCA" : `Bank ${p}`);
+                      setTipeAkun("bank");
+                    } else if (["DANA", "GoPay", "OVO", "ShopeePay"].includes(p)) {
+                      setNamaAkun(p);
+                      setTipeAkun("ewallet");
+                    } else {
+                      setNamaAkun("Uang Tunai");
+                      setTipeAkun("cash");
+                    }
+                  }}
+                  className="rounded-md border border-white/10 bg-slate-800/80 px-2 py-0.5 text-[10px] font-semibold text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                >
+                  +{p}
+                </button>
+              ))}
+            </div>
             <Field label="Nama akun baru">
               <Input value={namaAkun} onChange={(e) => setNamaAkun(e.target.value)} placeholder="cth: Bank Mandiri, GoPay, Tunai" maxLength={40} />
             </Field>
@@ -205,7 +236,7 @@ export default function PengaturanPage() {
                 </Select>
               </Field>
               <Field label="Saldo awal (Rp)">
-                <Input inputMode="numeric" value={saldoAwalStr} onChange={(e) => setSaldoAwalStr(e.target.value)} placeholder="0" />
+                <InputRupiah value={saldoAwalStr} onChange={(e) => setSaldoAwalStr(e.target.value)} placeholder="0" />
               </Field>
             </div>
             <div className="mt-0.5">
@@ -223,7 +254,7 @@ export default function PengaturanPage() {
                       {LABEL_AKUN[a.type]}
                     </span>
                   </p>
-                  <p className="tnum text-xs text-slate-400 truncate">Saldo: <b className="font-semibold text-slate-200">{formatRp(fund.saldoPerAkun.get(a.id) ?? 0)}</b></p>
+                  <p className="tnum text-xs text-slate-400 truncate">Saldo: <b className="font-semibold text-slate-200">{formatUang(fund.saldoPerAkun.get(a.id) ?? 0)}</b></p>
                 </div>
                 <TombolIkon label={`Hapus akun ${a.name}`} varian="bahaya" onClick={() => fund.hapusAkun(a.id).catch((e) => alert(e instanceof Error ? e.message : "Gagal"))}>
                   <ITrash size={18} />

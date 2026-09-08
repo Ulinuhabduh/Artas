@@ -1,5 +1,13 @@
 import Dexie, { type Table } from "dexie";
-import type { Akun, Anggaran, Kategori, Target, Transaksi } from "./types";
+import type {
+  Akun,
+  Anggaran,
+  Kategori,
+  Target,
+  Transaksi,
+  TransaksiBerulang,
+  UtangPiutang,
+} from "./types";
 
 class FundDB extends Dexie {
   accounts!: Table<Akun, string>;
@@ -7,6 +15,8 @@ class FundDB extends Dexie {
   transactions!: Table<Transaksi, string>;
   budgets!: Table<Anggaran, string>;
   goals!: Table<Target, string>;
+  recurring!: Table<TransaksiBerulang, string>;
+  debts!: Table<UtangPiutang, string>;
 
   constructor() {
     super("fund-db");
@@ -16,6 +26,15 @@ class FundDB extends Dexie {
       transactions: "id, tanggal, kategoriId, akunId, type",
       budgets: "id, kategoriId, bulan",
       goals: "id",
+    });
+    this.version(2).stores({
+      accounts: "id",
+      categories: "id",
+      transactions: "id, tanggal, kategoriId, akunId, type",
+      budgets: "id, kategoriId, bulan",
+      goals: "id",
+      recurring: "id, aktif, frekuensi",
+      debts: "id, tipe, status, pihak",
     });
   }
 }

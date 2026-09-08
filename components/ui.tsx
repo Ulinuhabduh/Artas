@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { IX } from "./icons";
+import { formatRibuan } from "@/lib/format";
 
 export function Card({
   children,
@@ -144,6 +145,106 @@ const inputCls =
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputCls} ${props.className ?? ""}`} />;
+}
+
+function removeNthDigit(str: string, n: number): string {
+  let count = 0;
+  let out = "";
+  for (let i = 0; i < str.length; i++) {
+    if (/\d/.test(str[i])) {
+      count++;
+      if (count === n) continue;
+    }
+    out += str[i];
+  }
+  return out;
+}
+
+export function InputRupiah({
+  value,
+  onChange,
+  placeholder = "0",
+  className = "",
+  error,
+  ...props
+}: Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> & {
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  error?: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawVal = e.target.value;
+    const oldVal = value || "";
+    const cursor = e.target.selectionStart ?? rawVal.length;
+
+    // Hitung berapa banyak digit angka sebelum kursor
+    const digitsBefore = (rawVal.slice(0, cursor).match(/\d/g) || []).length;
+
+    // Deteksi jika user menghapus separator titik dengan backspace
+    const isBackspace = rawVal.length < oldVal.length;
+    const oldDigits = (oldVal.match(/\d/g) || []).length;
+    const newDigits = (rawVal.match(/\d/g) || []).length;
+
+    let targetDigits = digitsBefore;
+    let valToFormat = rawVal;
+
+    if (isBackspace && oldDigits === newDigits && digitsBefore > 0) {
+      targetDigits = digitsBefore - 1;
+      valToFormat = removeNthDigit(rawVal, digitsBefore);
+    }
+
+    const formatted = formatRibuan(valToFormat);
+
+    // Kirim event tiruan ke onChange
+    const syntheticEvent = {
+      ...e,
+      target: {
+        ...e.target,
+        value: formatted,
+      },
+    } as React.ChangeEvent<HTMLInputElement>;
+
+    onChange(syntheticEvent);
+
+    // Sinkronkan posisi kursor secara presisi setelah formatting
+    requestAnimationFrame(() => {
+      if (!inputRef.current) return;
+      let newCursor = 0;
+      let count = 0;
+      for (let i = 0; i < formatted.length; i++) {
+        if (/\d/.test(formatted[i])) {
+          count++;
+          if (count === targetDigits) {
+            newCursor = i + 1;
+            break;
+          }
+        }
+      }
+      if (targetDigits === 0) newCursor = 0;
+      if (targetDigits > count) newCursor = formatted.length;
+      inputRef.current.setSelectionRange(newCursor, newCursor);
+    });
+  };
+
+  return (
+    <div className="relative flex w-full items-center">
+      <span className="pointer-events-none absolute left-3.5 text-xs font-bold text-slate-400 select-none">
+        Rp
+      </span>
+      <input
+        ref={inputRef}
+        {...props}
+        type="text"
+        inputMode="numeric"
+        value={value}
+        onChange={handleChange}
+        placeholder={placeholder}
+        className={`${inputCls} pl-10 tnum font-semibold ${error ? "border-rose-500/50 focus:border-rose-500" : ""} ${className}`}
+      />
+    </div>
+  );
 }
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {

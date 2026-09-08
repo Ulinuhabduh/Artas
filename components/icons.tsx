@@ -133,6 +133,33 @@ export const ILogOut = (p: P) => (
 export const IRefresh = (p: P) => (
   <Svg {...p}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 21h5v-5" /></Svg>
 );
+export const IEye = (p: P) => (
+  <Svg {...p}><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></Svg>
+);
+export const IEyeOff = (p: P) => (
+  <Svg {...p}><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" /><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" /><line x1="2" x2="22" y1="2" y2="22" /></Svg>
+);
+export const IRepeat = (p: P) => (
+  <Svg {...p}><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></Svg>
+);
+export const IHandCoins = (p: P) => (
+  <Svg {...p}><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17" /><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" /><path d="m2 16 6 6" /><circle cx="16" cy="8" r="2.5" /></Svg>
+);
+export const IBell = (p: P) => (
+  <Svg {...p}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></Svg>
+);
+export const ICalendar = (p: P) => (
+  <Svg {...p}><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></Svg>
+);
+export const ICard = (p: P) => (
+  <Svg {...p}><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /></Svg>
+);
+export const ISmartphone = (p: P) => (
+  <Svg {...p}><rect width="14" height="20" x="5" y="2" rx="2" /><path d="M12 18h.01" /></Svg>
+);
+export const IBank = (p: P) => (
+  <Svg {...p}><path d="m2 9 10-6 10 6" /><path d="M4 10v9" /><path d="M10 10v9" /><path d="M14 10v9" /><path d="M20 10v9" /><path d="M2 19h20" /><path d="M2 22h20" /></Svg>
+);
 
 /** Kunci ikon kategori -> komponen. Fallback ke IBox bila kunci lama (emoji) terbaca dari backup. */
 const PETA_KAT: Record<string, (p: P) => React.JSX.Element> = {

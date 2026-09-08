@@ -1,7 +1,16 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { beriTahuBerubah, db } from "./db";
 import { supabase } from "./supabase";
-import type { Akun, Anggaran, Kategori, Target, Transaksi } from "./types";
+import type {
+  Akun,
+  Anggaran,
+  Kategori,
+  Target,
+  Transaksi,
+  TransaksiBerulang,
+  UtangPiutang,
+  RiwayatBayarUtang,
+} from "./types";
 
 const LAST_SYNC_KEY = "artas_last_cloud_sync";
 
@@ -361,6 +370,130 @@ export async function deleteGoalFromCloud(id: string): Promise<void> {
   }
 }
 
+export async function pushRecurring(r: TransaksiBerulang): Promise<void> {
+  if (!supabase) return;
+  const userId = await getUserId();
+  if (!userId) return;
+
+  try {
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "upsert_recurring",
+        payload: { recurring: r, userId },
+      });
+    }
+
+    const { error } = await supabase.from("recurring_transactions").upsert({
+      id: r.id,
+      user_id: userId,
+      nama: r.nama,
+      type: r.tipe,
+      jumlah: r.jumlah,
+      kategori_id: r.kategoriId,
+      akun_id: r.akunId,
+      frekuensi: r.frekuensi,
+      tanggal_jatuh_tempo: r.tanggalJatuhTempo,
+      terakhir_dicatat: r.terakhirDicatat || null,
+      aktif: r.aktif,
+      catatan: r.catatan || null,
+    });
+    if (error) console.warn("Gagal auto-sync transaksi rutin ke cloud:", error.message);
+    setLastSyncTime();
+  } catch (err) {
+    console.warn("Gagal auto-sync transaksi rutin ke cloud:", err);
+  }
+}
+
+export async function deleteRecurringFromCloud(id: string): Promise<void> {
+  if (!supabase) return;
+  const userId = await getUserId();
+  if (!userId) return;
+
+  try {
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "delete_recurring",
+        payload: { id, userId },
+      });
+    }
+
+    const { error } = await supabase
+      .from("recurring_transactions")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId);
+
+    if (error) console.warn("Gagal hapus transaksi rutin di cloud:", error.message);
+    setLastSyncTime();
+  } catch (err) {
+    console.warn("Gagal hapus transaksi rutin di cloud:", err);
+  }
+}
+
+export async function pushDebt(d: UtangPiutang): Promise<void> {
+  if (!supabase) return;
+  const userId = await getUserId();
+  if (!userId) return;
+
+  try {
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "upsert_debt",
+        payload: { debt: d, userId },
+      });
+    }
+
+    const { error } = await supabase.from("debts").upsert({
+      id: d.id,
+      user_id: userId,
+      tipe: d.tipe,
+      pihak: d.pihak,
+      total_nominal: d.totalNominal,
+      terbayar: d.terbayar,
+      tanggal_mulai: d.tanggalMulai,
+      tenggat: d.tenggat || null,
+      status: d.status,
+      catatan: d.catatan || null,
+      akun_id: d.akunId || null,
+      riwayat: d.riwayat || [],
+    });
+    if (error) console.warn("Gagal auto-sync utang/piutang ke cloud:", error.message);
+    setLastSyncTime();
+  } catch (err) {
+    console.warn("Gagal auto-sync utang/piutang ke cloud:", err);
+  }
+}
+
+export async function deleteDebtFromCloud(id: string): Promise<void> {
+  if (!supabase) return;
+  const userId = await getUserId();
+  if (!userId) return;
+
+  try {
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "delete_debt",
+        payload: { id, userId },
+      });
+    }
+
+    const { error } = await supabase
+      .from("debts")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId);
+
+    if (error) console.warn("Gagal hapus utang/piutang di cloud:", error.message);
+    setLastSyncTime();
+  } catch (err) {
+    console.warn("Gagal hapus utang/piutang di cloud:", err);
+  }
+}
+
 export async function clearAllCloudData(): Promise<void> {
   if (!supabase) return;
   const userId = await getUserId();
@@ -381,6 +514,8 @@ export async function clearAllCloudData(): Promise<void> {
       supabase.from("goals").delete().eq("user_id", userId),
       supabase.from("accounts").delete().eq("user_id", userId),
       supabase.from("categories").delete().eq("user_id", userId),
+      supabase.from("recurring_transactions").delete().eq("user_id", userId),
+      supabase.from("debts").delete().eq("user_id", userId),
     ]);
   } catch (err) {
     console.warn("Gagal menghapus data di cloud:", err);
@@ -470,11 +605,37 @@ export function setupRealtimeSync(): () => void {
         beriTahuBerubah();
       }
     })
+    .on("broadcast", { event: "delete_recurring" }, async ({ payload }) => {
+      if (payload?.id) {
+        await db.recurring.delete(payload.id);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "upsert_recurring" }, async ({ payload }) => {
+      if (payload?.recurring) {
+        await db.recurring.put(payload.recurring);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "delete_debt" }, async ({ payload }) => {
+      if (payload?.id) {
+        await db.debts.delete(payload.id);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "upsert_debt" }, async ({ payload }) => {
+      if (payload?.debt) {
+        await db.debts.put(payload.debt);
+        beriTahuBerubah();
+      }
+    })
     .on("broadcast", { event: "clear_all_data" }, async () => {
       await Promise.all([
         db.transactions.clear(),
         db.budgets.clear(),
         db.goals.clear(),
+        db.recurring.clear(),
+        db.debts.clear(),
       ]);
       beriTahuBerubah();
     });
@@ -661,6 +822,104 @@ export function setupRealtimeSync(): () => void {
         }
       }
     )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "recurring_transactions" },
+      async (payload) => {
+        try {
+          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+            const row = payload.new as {
+              id: string;
+              nama: string;
+              type: "income" | "expense";
+              jumlah: number | string;
+              kategori_id: string;
+              akun_id: string;
+              frekuensi: "harian" | "mingguan" | "bulanan" | "tahunan";
+              tanggal_jatuh_tempo: number | string;
+              terakhir_dicatat?: string | null;
+              aktif: boolean;
+              catatan?: string | null;
+              created_at?: string | null;
+            };
+            if (row?.id) {
+              await db.recurring.put({
+                id: row.id,
+                nama: row.nama,
+                tipe: row.type,
+                jumlah: Number(row.jumlah),
+                kategoriId: row.kategori_id,
+                akunId: row.akun_id,
+                frekuensi: row.frekuensi,
+                tanggalJatuhTempo: Number(row.tanggal_jatuh_tempo),
+                terakhirDicatat: row.terakhir_dicatat || undefined,
+                aktif: Boolean(row.aktif),
+                catatan: row.catatan || undefined,
+                createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+              });
+              beriTahuBerubah();
+            }
+          } else if (payload.eventType === "DELETE") {
+            const id = (payload.old as { id?: string } | null)?.id;
+            if (id) {
+              await db.recurring.delete(id);
+              beriTahuBerubah();
+            }
+          }
+        } catch (err) {
+          console.warn("Realtime error recurring_transactions:", err);
+        }
+      }
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "debts" },
+      async (payload) => {
+        try {
+          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+            const row = payload.new as {
+              id: string;
+              tipe: "utang" | "piutang";
+              pihak: string;
+              total_nominal: number | string;
+              terbayar: number | string;
+              tanggal_mulai: string;
+              tenggat?: string | null;
+              status: "belum_lunas" | "lunas";
+              catatan?: string | null;
+              akun_id?: string | null;
+              riwayat?: RiwayatBayarUtang[] | null;
+              created_at?: string | null;
+            };
+            if (row?.id) {
+              await db.debts.put({
+                id: row.id,
+                tipe: row.tipe,
+                pihak: row.pihak,
+                totalNominal: Number(row.total_nominal),
+                terbayar: Number(row.terbayar),
+                tanggalMulai: row.tanggal_mulai,
+                tenggat: row.tenggat || undefined,
+                status: row.status,
+                catatan: row.catatan || undefined,
+                akunId: row.akun_id || undefined,
+                riwayat: Array.isArray(row.riwayat) ? row.riwayat : [],
+                createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+              });
+              beriTahuBerubah();
+            }
+          } else if (payload.eventType === "DELETE") {
+            const id = (payload.old as { id?: string } | null)?.id;
+            if (id) {
+              await db.debts.delete(id);
+              beriTahuBerubah();
+            }
+          }
+        } catch (err) {
+          console.warn("Realtime error debts:", err);
+        }
+      }
+    )
     .subscribe();
 
   activeChannel = channel;
@@ -687,12 +946,14 @@ export async function uploadLocalToSupabase(): Promise<{ success: boolean; messa
   }
 
   try {
-    const [accounts, categories, transactions, budgets, goals] = await Promise.all([
+    const [accounts, categories, transactions, budgets, goals, recurring, debts] = await Promise.all([
       db.accounts.toArray(),
       db.categories.toArray(),
       db.transactions.toArray(),
       db.budgets.toArray(),
       db.goals.toArray(),
+      db.recurring.toArray(),
+      db.debts.toArray(),
     ]);
 
     // 1. Akun
@@ -767,6 +1028,46 @@ export async function uploadLocalToSupabase(): Promise<{ success: boolean; messa
       if (error) throw new Error(`Gagal sync target: ${error.message}`);
     }
 
+    // 6. Transaksi Berulang
+    if (recurring.length > 0) {
+      const rows = recurring.map((r) => ({
+        id: r.id,
+        user_id: userId,
+        nama: r.nama,
+        type: r.tipe,
+        jumlah: r.jumlah,
+        kategori_id: r.kategoriId,
+        akun_id: r.akunId,
+        frekuensi: r.frekuensi,
+        tanggal_jatuh_tempo: r.tanggalJatuhTempo,
+        terakhir_dicatat: r.terakhirDicatat || null,
+        aktif: r.aktif,
+        catatan: r.catatan || null,
+      }));
+      const { error } = await supabase.from("recurring_transactions").upsert(rows);
+      if (error) throw new Error(`Gagal sync transaksi rutin: ${error.message}`);
+    }
+
+    // 7. Utang & Piutang
+    if (debts.length > 0) {
+      const rows = debts.map((d) => ({
+        id: d.id,
+        user_id: userId,
+        tipe: d.tipe,
+        pihak: d.pihak,
+        total_nominal: d.totalNominal,
+        terbayar: d.terbayar,
+        tanggal_mulai: d.tanggalMulai,
+        tenggat: d.tenggat || null,
+        status: d.status,
+        catatan: d.catatan || null,
+        akun_id: d.akunId || null,
+        riwayat: d.riwayat || [],
+      }));
+      const { error } = await supabase.from("debts").upsert(rows);
+      if (error) throw new Error(`Gagal sync utang/piutang: ${error.message}`);
+    }
+
     setLastSyncTime();
     return {
       success: true,
@@ -790,12 +1091,14 @@ export async function downloadSupabaseToLocal(): Promise<{ success: boolean; mes
   }
 
   try {
-    const [accRes, katRes, trxRes, bdgRes, golRes] = await Promise.all([
+    const [accRes, katRes, trxRes, bdgRes, golRes, recRes, dbtRes] = await Promise.all([
       supabase.from("accounts").select("*"),
       supabase.from("categories").select("*"),
       supabase.from("transactions").select("*"),
       supabase.from("budgets").select("*"),
       supabase.from("goals").select("*"),
+      supabase.from("recurring_transactions").select("*"),
+      supabase.from("debts").select("*"),
     ]);
 
     if (accRes.error) throw new Error(`Akun: ${accRes.error.message}`);
@@ -803,6 +1106,8 @@ export async function downloadSupabaseToLocal(): Promise<{ success: boolean; mes
     if (trxRes.error) throw new Error(`Transaksi: ${trxRes.error.message}`);
     if (bdgRes.error) throw new Error(`Anggaran: ${bdgRes.error.message}`);
     if (golRes.error) throw new Error(`Target: ${golRes.error.message}`);
+    if (recRes.error) throw new Error(`Rutin: ${recRes.error.message}`);
+    if (dbtRes.error) throw new Error(`Utang: ${dbtRes.error.message}`);
 
     const cloudAccounts: Akun[] = (accRes.data || []).map((a) => ({
       id: a.id,
@@ -846,51 +1151,107 @@ export async function downloadSupabaseToLocal(): Promise<{ success: boolean; mes
       catatan: g.catatan || undefined,
     }));
 
+    const cloudRecurring: TransaksiBerulang[] = (recRes.data || []).map((r) => ({
+      id: r.id,
+      nama: r.nama,
+      tipe: r.type,
+      jumlah: Number(r.jumlah),
+      kategoriId: r.kategori_id,
+      akunId: r.akun_id,
+      frekuensi: r.frekuensi,
+      tanggalJatuhTempo: Number(r.tanggal_jatuh_tempo),
+      terakhirDicatat: r.terakhir_dicatat || undefined,
+      aktif: Boolean(r.aktif),
+      catatan: r.catatan || undefined,
+      createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
+    }));
+
+    const cloudDebts: UtangPiutang[] = (dbtRes.data || []).map((d) => ({
+      id: d.id,
+      tipe: d.tipe,
+      pihak: d.pihak,
+      totalNominal: Number(d.total_nominal),
+      terbayar: Number(d.terbayar),
+      tanggalMulai: d.tanggal_mulai,
+      tenggat: d.tenggat || undefined,
+      status: d.status,
+      catatan: d.catatan || undefined,
+      akunId: d.akun_id || undefined,
+      riwayat: Array.isArray(d.riwayat) ? d.riwayat : [],
+      createdAt: d.created_at ? new Date(d.created_at).getTime() : Date.now(),
+    }));
+
     // Simpan ke IndexedDB lokal dan hapus data lokal yang telah dihapus di cloud
-    await db.transaction("rw", [db.accounts, db.categories, db.transactions, db.budgets, db.goals], async () => {
-      // 1. Transaksi: Hapus transaksi lokal yang sudah tidak ada di cloud
-      const cloudTrxIds = new Set(cloudTransactions.map((t) => t.id));
-      const localTrxs = await db.transactions.toArray();
-      const trxsToDelete = localTrxs.filter((t) => !cloudTrxIds.has(t.id)).map((t) => t.id);
-      if (trxsToDelete.length > 0) {
-        await db.transactions.bulkDelete(trxsToDelete);
-      }
-      if (cloudTransactions.length > 0) {
-        await db.transactions.bulkPut(cloudTransactions);
-      }
+    await db.transaction(
+      "rw",
+      [db.accounts, db.categories, db.transactions, db.budgets, db.goals, db.recurring, db.debts],
+      async () => {
+        // 1. Transaksi: Hapus transaksi lokal yang sudah tidak ada di cloud
+        const cloudTrxIds = new Set(cloudTransactions.map((t) => t.id));
+        const localTrxs = await db.transactions.toArray();
+        const trxsToDelete = localTrxs.filter((t) => !cloudTrxIds.has(t.id)).map((t) => t.id);
+        if (trxsToDelete.length > 0) {
+          await db.transactions.bulkDelete(trxsToDelete);
+        }
+        if (cloudTransactions.length > 0) {
+          await db.transactions.bulkPut(cloudTransactions);
+        }
 
-      // 2. Akun: Simpan akun cloud
-      if (cloudAccounts.length > 0) {
-        await db.accounts.bulkPut(cloudAccounts);
-      }
+        // 2. Akun: Simpan akun cloud
+        if (cloudAccounts.length > 0) {
+          await db.accounts.bulkPut(cloudAccounts);
+        }
 
-      // 3. Kategori: Simpan kategori cloud
-      if (cloudCategories.length > 0) {
-        await db.categories.bulkPut(cloudCategories);
-      }
+        // 3. Kategori: Simpan kategori cloud
+        if (cloudCategories.length > 0) {
+          await db.categories.bulkPut(cloudCategories);
+        }
 
-      // 4. Anggaran: Hapus anggaran lokal yang sudah tidak ada di cloud
-      const cloudBdgIds = new Set(cloudBudgets.map((b) => b.id));
-      const localBdgs = await db.budgets.toArray();
-      const bdgsToDelete = localBdgs.filter((b) => !cloudBdgIds.has(b.id)).map((b) => b.id);
-      if (bdgsToDelete.length > 0) {
-        await db.budgets.bulkDelete(bdgsToDelete);
-      }
-      if (cloudBudgets.length > 0) {
-        await db.budgets.bulkPut(cloudBudgets);
-      }
+        // 4. Anggaran: Hapus anggaran lokal yang sudah tidak ada di cloud
+        const cloudBdgIds = new Set(cloudBudgets.map((b) => b.id));
+        const localBdgs = await db.budgets.toArray();
+        const bdgsToDelete = localBdgs.filter((b) => !cloudBdgIds.has(b.id)).map((b) => b.id);
+        if (bdgsToDelete.length > 0) {
+          await db.budgets.bulkDelete(bdgsToDelete);
+        }
+        if (cloudBudgets.length > 0) {
+          await db.budgets.bulkPut(cloudBudgets);
+        }
 
-      // 5. Target: Hapus target lokal yang sudah tidak ada di cloud
-      const cloudGolIds = new Set(cloudGoals.map((g) => g.id));
-      const localGols = await db.goals.toArray();
-      const golsToDelete = localGols.filter((g) => !cloudGolIds.has(g.id)).map((g) => g.id);
-      if (golsToDelete.length > 0) {
-        await db.goals.bulkDelete(golsToDelete);
+        // 5. Target: Hapus target lokal yang sudah tidak ada di cloud
+        const cloudGolIds = new Set(cloudGoals.map((g) => g.id));
+        const localGols = await db.goals.toArray();
+        const golsToDelete = localGols.filter((g) => !cloudGolIds.has(g.id)).map((g) => g.id);
+        if (golsToDelete.length > 0) {
+          await db.goals.bulkDelete(golsToDelete);
+        }
+        if (cloudGoals.length > 0) {
+          await db.goals.bulkPut(cloudGoals);
+        }
+
+        // 6. Transaksi Berulang: Hapus lokal yang tidak ada di cloud
+        const cloudRecIds = new Set(cloudRecurring.map((r) => r.id));
+        const localRecs = await db.recurring.toArray();
+        const recsToDelete = localRecs.filter((r) => !cloudRecIds.has(r.id)).map((r) => r.id);
+        if (recsToDelete.length > 0) {
+          await db.recurring.bulkDelete(recsToDelete);
+        }
+        if (cloudRecurring.length > 0) {
+          await db.recurring.bulkPut(cloudRecurring);
+        }
+
+        // 7. Utang & Piutang: Hapus lokal yang tidak ada di cloud
+        const cloudDbtIds = new Set(cloudDebts.map((d) => d.id));
+        const localDbts = await db.debts.toArray();
+        const dbtsToDelete = localDbts.filter((d) => !cloudDbtIds.has(d.id)).map((d) => d.id);
+        if (dbtsToDelete.length > 0) {
+          await db.debts.bulkDelete(dbtsToDelete);
+        }
+        if (cloudDebts.length > 0) {
+          await db.debts.bulkPut(cloudDebts);
+        }
       }
-      if (cloudGoals.length > 0) {
-        await db.goals.bulkPut(cloudGoals);
-      }
-    });
+    );
 
     beriTahuBerubah();
     setLastSyncTime();

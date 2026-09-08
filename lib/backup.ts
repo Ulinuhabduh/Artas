@@ -17,14 +17,16 @@ function unduhBlob(namaFile: string, isi: string, tipe: string) {
 }
 
 export async function exportJSON() {
-  const [accounts, categories, transactions, budgets, goals] = await Promise.all([
+  const [accounts, categories, transactions, budgets, goals, recurring, debts] = await Promise.all([
     db.accounts.toArray(),
     db.categories.toArray(),
     db.transactions.toArray(),
     db.budgets.toArray(),
     db.goals.toArray(),
+    db.recurring.toArray(),
+    db.debts.toArray(),
   ]);
-  const data = bangunBackup(accounts, categories, transactions, budgets, goals);
+  const data = bangunBackup(accounts, categories, transactions, budgets, goals, recurring, debts);
   const tgl = new Date().toISOString().slice(0, 10);
   unduhBlob(
     `artas-backup-${tgl}.json`,
@@ -103,11 +105,15 @@ export async function importJSONFile(file: File, mode: ModeImpor): Promise<{ jum
   if (mode === "timpa") {
     await db.transaction(
       "rw",
-      db.accounts,
-      db.categories,
-      db.transactions,
-      db.budgets,
-      db.goals,
+      [
+        db.accounts,
+        db.categories,
+        db.transactions,
+        db.budgets,
+        db.goals,
+        db.recurring,
+        db.debts,
+      ],
       async () => {
         await Promise.all([
           db.accounts.clear(),
@@ -115,32 +121,52 @@ export async function importJSONFile(file: File, mode: ModeImpor): Promise<{ jum
           db.transactions.clear(),
           db.budgets.clear(),
           db.goals.clear(),
+          db.recurring.clear(),
+          db.debts.clear(),
         ]);
-        await Promise.all([
+        const tasks: Promise<unknown>[] = [
           db.accounts.bulkAdd(b.accounts),
           db.categories.bulkAdd(b.categories),
           db.transactions.bulkAdd(b.transactions),
           db.budgets.bulkAdd(b.budgets),
           db.goals.bulkAdd(b.goals),
-        ]);
+        ];
+        if (b.recurring && b.recurring.length > 0) {
+          tasks.push(db.recurring.bulkAdd(b.recurring));
+        }
+        if (b.debts && b.debts.length > 0) {
+          tasks.push(db.debts.bulkAdd(b.debts));
+        }
+        await Promise.all(tasks);
       }
     );
   } else {
     await db.transaction(
       "rw",
-      db.accounts,
-      db.categories,
-      db.transactions,
-      db.budgets,
-      db.goals,
+      [
+        db.accounts,
+        db.categories,
+        db.transactions,
+        db.budgets,
+        db.goals,
+        db.recurring,
+        db.debts,
+      ],
       async () => {
-        await Promise.all([
+        const tasks: Promise<unknown>[] = [
           db.accounts.bulkPut(b.accounts),
           db.categories.bulkPut(b.categories),
           db.transactions.bulkPut(b.transactions),
           db.budgets.bulkPut(b.budgets),
           db.goals.bulkPut(b.goals),
-        ]);
+        ];
+        if (b.recurring && b.recurring.length > 0) {
+          tasks.push(db.recurring.bulkPut(b.recurring));
+        }
+        if (b.debts && b.debts.length > 0) {
+          tasks.push(db.debts.bulkPut(b.debts));
+        }
+        await Promise.all(tasks);
       }
     );
   }

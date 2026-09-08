@@ -4,22 +4,24 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useFund } from "@/hooks/useFund";
 import { Card, JudulHalaman, Kosong, Progress, Tombol } from "@/components/ui";
-import { KatIcon, IDownload, IPlus, IChevron, IBar, IPie } from "@/components/icons";
+import { KatIcon, IDownload, IPlus, IChevron, IBar, IPie, IWallet, ICard, ISmartphone, IBanknote } from "@/components/icons";
 import { GrafikBar, GrafikDonat } from "@/components/Charts";
 import {
   bulanDariTanggal,
   bulanIni,
   daftarBulanTerakhir,
   formatBulan,
-  formatRp,
   formatTanggal,
 } from "@/lib/format";
 import { exportJSON } from "@/lib/backup";
+import { usePrivacy } from "@/lib/privacy";
+import { getAccountTheme } from "@/lib/accountUtils";
 
 const NAMA_BULAN_PENDEK = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 export default function Dasbor() {
   const fund = useFund();
+  const { formatUang } = usePrivacy();
   const [bulan, setBulan] = useState(bulanIni());
   const ringkas = fund.ringkasanBulan(bulan);
 
@@ -106,23 +108,82 @@ export default function Dasbor() {
         <Card indeks={1} className="col-span-2 sm:col-span-1 relative overflow-hidden bg-gradient-to-br from-[#192134] via-[#1a253c] to-[#12233b] border-white/10">
           <div className="absolute right-0 top-0 h-28 w-28 rounded-bl-full bg-blue-500/10 pointer-events-none blur-lg" />
           <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Total saldo semua akun</p>
-          <p className="tnum mt-1 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">{formatRp(fund.totalSaldo)}</p>
+          <p className="tnum mt-1 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">{formatUang(fund.totalSaldo)}</p>
           <p className="mt-1 text-xs text-slate-400">{fund.accounts.length} akun terdaftar</p>
         </Card>
         <Card indeks={2} className="col-span-1 relative overflow-hidden">
           <div className="absolute right-0 top-0 h-20 w-20 rounded-bl-full bg-emerald-500/5 pointer-events-none" />
           <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Pemasukan bulan ini</p>
-          <p className="tnum mt-1 font-display text-base sm:text-2xl lg:text-3xl font-bold tracking-tight text-emerald-400 truncate">{formatRp(ringkas.masuk)}</p>
-          <p className="tnum mt-1 text-[11px] sm:text-xs text-slate-400 truncate">Selisih: <span className={ringkas.selisih >= 0 ? "text-emerald-300 font-semibold" : "text-rose-400 font-semibold"}>{formatRp(ringkas.selisih)}</span></p>
+          <p className="tnum mt-1 font-display text-base sm:text-2xl lg:text-3xl font-bold tracking-tight text-emerald-400 truncate">{formatUang(ringkas.masuk)}</p>
+          <p className="tnum mt-1 text-[11px] sm:text-xs text-slate-400 truncate">Selisih: <span className={ringkas.selisih >= 0 ? "text-emerald-300 font-semibold" : "text-rose-400 font-semibold"}>{formatUang(ringkas.selisih)}</span></p>
         </Card>
         <Card indeks={3} className="col-span-1 relative overflow-hidden">
           <div className="absolute right-0 top-0 h-20 w-20 rounded-bl-full bg-rose-500/5 pointer-events-none" />
           <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Pengeluaran bulan ini</p>
-          <p className="tnum mt-1 font-display text-base sm:text-2xl lg:text-3xl font-bold tracking-tight text-rose-400 truncate">{formatRp(ringkas.keluar)}</p>
+          <p className="tnum mt-1 font-display text-base sm:text-2xl lg:text-3xl font-bold tracking-tight text-rose-400 truncate">{formatUang(ringkas.keluar)}</p>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-400 truncate">
             {ringkas.masuk > 0 ? `${Math.round((ringkas.keluar / ringkas.masuk) * 100)}% dari masuk` : "—"}
           </p>
         </Card>
+      </div>
+
+      {/* Kartu Dompet & Saldo Tersimpan di Dasbor */}
+      <div className="mt-4">
+        <div className="mb-2.5 flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <IWallet size={18} className="text-emerald-400" />
+            <h3 className="font-display text-sm sm:text-base font-bold text-white">Dompet & Saldo Tersimpan</h3>
+          </div>
+          <Link
+            href="/dompet"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 hover:underline"
+          >
+            Kelola Dompet ({fund.accounts.length}) <IChevron size={14} />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {fund.accounts.map((a, i) => {
+            const s = fund.saldoPerAkun.get(a.id) ?? 0;
+            const theme = getAccountTheme(a.name, a.type);
+            return (
+              <Link
+                key={a.id}
+                href="/dompet"
+                className={`group relative flex flex-col justify-between rounded-2xl border p-3.5 sm:p-4 transition-all duration-200 backdrop-blur-xl bg-gradient-to-br hover:scale-[1.01] hover:shadow-lg ${theme.gradient} ${theme.border}`}
+                style={{ ["--i" as string]: i }}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase ${theme.badgeBg}`}>
+                      {theme.chipText}
+                    </span>
+                    <div className={`p-1 rounded-lg bg-white/5 ${theme.textColor}`}>
+                      {theme.iconType === "bank" ? (
+                        <ICard size={15} />
+                      ) : theme.iconType === "ewallet" ? (
+                        <ISmartphone size={15} />
+                      ) : theme.iconType === "cash" ? (
+                        <IBanknote size={15} />
+                      ) : (
+                        <IWallet size={15} />
+                      )}
+                    </div>
+                  </div>
+                  <p className="font-display text-xs sm:text-sm font-bold text-white mt-2.5 group-hover:text-emerald-300 transition-colors truncate">
+                    {a.name}
+                  </p>
+                </div>
+                <div className="mt-3 pt-2 border-t border-white/[0.08]">
+                  <p className="text-[10px] text-slate-400 uppercase font-semibold">Saldo</p>
+                  <p className="tnum font-display text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                    {formatUang(s)}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
       <div className="mt-4 grid gap-3.5 lg:grid-cols-2">
@@ -160,7 +221,7 @@ export default function Dasbor() {
                       <span className="inline-flex items-center gap-2 font-semibold text-slate-200">
                         <span style={{ color: kat?.color }}><KatIcon name={kat?.icon ?? ""} size={16} /></span> {kat?.name}
                       </span>
-                      <span className="tnum font-medium text-slate-400">{formatRp(pakai)} / {formatRp(a.batas)}</span>
+                      <span className="tnum font-medium text-slate-400">{formatUang(pakai)} / {formatUang(a.batas)}</span>
                     </div>
                     <Progress persen={persen} label={`Anggaran ${kat?.name}`} />
                   </div>
@@ -192,7 +253,7 @@ export default function Dasbor() {
                       <p className="truncate text-xs text-slate-400">{formatTanggal(t.tanggal)}{t.catatan ? ` • ${t.catatan}` : ""}</p>
                     </div>
                     <p className={`tnum shrink-0 text-sm font-bold ${t.type === "income" ? "text-emerald-400" : "text-rose-400"}`}>
-                      {t.type === "income" ? "+" : "−"}{formatRp(t.jumlah)}
+                      {t.type === "income" ? "+" : "−"}{formatUang(t.jumlah)}
                     </p>
                   </li>
                 );

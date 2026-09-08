@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useFund } from "@/hooks/useFund";
-import { Card, Field, Input, JudulHalaman, Kosong, Modal, Progress, Tombol, TombolIkon } from "@/components/ui";
+import { Card, Field, Input, InputRupiah, JudulHalaman, Kosong, Modal, Progress, Tombol, TombolIkon } from "@/components/ui";
 import { IPlus, IPencil, ITrash, ITarget } from "@/components/icons";
-import { formatRp, formatTanggal, parseRp } from "@/lib/format";
+import { formatRibuan, formatTanggal, parseRp } from "@/lib/format";
+import { usePrivacy } from "@/lib/privacy";
 
 export default function TargetPage() {
   const fund = useFund();
+  const { formatUang } = usePrivacy();
   const [buka, setBuka] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [nabungId, setNabungId] = useState<string | null>(null);
@@ -42,8 +44,8 @@ export default function TargetPage() {
                   </div>
                 </div>
                 <p className="tnum mt-3 text-sm text-slate-200">
-                  <b className="font-bold text-white">{formatRp(g.terkumpul)}</b>{" "}
-                  <span className="text-slate-400">dari target {formatRp(g.target)}</span>
+                  <b className="font-bold text-white">{formatUang(g.terkumpul)}</b>{" "}
+                  <span className="text-slate-400">dari target {formatUang(g.target)}</span>
                 </p>
                 <div className="mt-2.5">
                   <Progress persen={persen} label={`Progres ${g.nama}`} />
@@ -51,7 +53,7 @@ export default function TargetPage() {
                 <p className="tnum mt-1.5 text-xs text-slate-400">
                   <span className="font-bold text-emerald-400">{Math.round(Math.min(100, persen))}% tercapai</span>
                   {" • "}
-                  <span>sisa <b className="font-semibold text-slate-200">{formatRp(Math.max(0, g.target - g.terkumpul))}</b></span>
+                  <span>sisa <b className="font-semibold text-slate-200">{formatUang(Math.max(0, g.target - g.terkumpul))}</b></span>
                 </p>
                 <div className="mt-4 flex flex-col sm:flex-row gap-2">
                   <Tombol kecil varian="kedua" penuh onClick={() => setNabungId(g.id)}>
@@ -79,8 +81,8 @@ function FormTarget({ editId, onTutup }: { editId: string | null; onTutup: () =>
   const fund = useFund();
   const lama = editId ? fund.goals.find((g) => g.id === editId) ?? null : null;
   const [nama, setNama] = useState(lama?.nama ?? "");
-  const [targetStr, setTargetStr] = useState(lama ? String(lama.target) : "");
-  const [terkumpulStr, setTerkumpulStr] = useState(lama ? String(lama.terkumpul) : "0");
+  const [targetStr, setTargetStr] = useState(lama ? formatRibuan(lama.target) : "");
+  const [terkumpulStr, setTerkumpulStr] = useState(lama && lama.terkumpul > 0 ? formatRibuan(lama.terkumpul) : "");
   const [tenggat, setTenggat] = useState(lama?.tenggat ?? "");
   const [catatan, setCatatan] = useState(lama?.catatan ?? "");
   const [galat, setGalat] = useState("");
@@ -106,10 +108,10 @@ function FormTarget({ editId, onTutup }: { editId: string | null; onTutup: () =>
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Sasaran target (Rp)">
-            <Input inputMode="numeric" value={targetStr} onChange={(e) => setTargetStr(e.target.value)} placeholder="10000000" required />
+            <InputRupiah value={targetStr} onChange={(e) => setTargetStr(e.target.value)} placeholder="10.000.000" required />
           </Field>
           <Field label="Sudah terkumpul (Rp)">
-            <Input inputMode="numeric" value={terkumpulStr} onChange={(e) => setTerkumpulStr(e.target.value)} />
+            <InputRupiah value={terkumpulStr} onChange={(e) => setTerkumpulStr(e.target.value)} placeholder="0" />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -133,6 +135,7 @@ function FormTarget({ editId, onTutup }: { editId: string | null; onTutup: () =>
 
 function FormNabung({ goalId, onTutup }: { goalId: string; onTutup: () => void }) {
   const fund = useFund();
+  const { formatUang } = usePrivacy();
   const g = fund.goals.find((x) => x.id === goalId);
   const [jumStr, setJumStr] = useState("");
   const [arah, setArah] = useState<"tambah" | "tarik">("tambah");
@@ -153,9 +156,9 @@ function FormNabung({ goalId, onTutup }: { goalId: string; onTutup: () => void }
     <Modal judul={`Nabung: ${goal.nama}`} onTutup={onTutup}>
       <div className="mb-4 rounded-xl border border-white/[0.06] bg-slate-900/50 p-3 text-xs leading-relaxed text-slate-300">
         <p className="tnum">
-          Terkumpul saat ini: <b className="font-bold text-emerald-400">{formatRp(goal.terkumpul)}</b>
+          Terkumpul saat ini: <b className="font-bold text-emerald-400">{formatUang(goal.terkumpul)}</b>
           {" • "}
-          <span className="text-slate-400">Target: {formatRp(goal.target)}</span>
+          <span className="text-slate-400">Target: {formatUang(goal.target)}</span>
         </p>
       </div>
       <form onSubmit={kirim} className="grid gap-3.5" noValidate>
@@ -184,7 +187,7 @@ function FormNabung({ goalId, onTutup }: { goalId: string; onTutup: () => void }
           </button>
         </div>
         <Field label="Nominal (Rp)" error={galat}>
-          <Input inputMode="numeric" value={jumStr} onChange={(e) => setJumStr(e.target.value)} placeholder="cth 200000" required />
+          <InputRupiah value={jumStr} onChange={(e) => setJumStr(e.target.value)} placeholder="200.000" required />
         </Field>
         <Tombol type="submit" penuh>{arah === "tambah" ? "Tambahkan ke Tabungan" : "Tarik dari Tabungan"}</Tombol>
       </form>

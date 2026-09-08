@@ -97,6 +97,53 @@ create index if not exists idx_budgets_user_month on public.budgets (user_id, bu
 create index if not exists idx_categories_user on public.categories (user_id);
 create index if not exists idx_accounts_user on public.accounts (user_id);
 
+-- 6. Tabel Transaksi Berulang & Langganan Rutin
+create table if not exists public.recurring_transactions (
+  id text primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  nama text not null,
+  type text not null check (type in ('income', 'expense')),
+  jumlah bigint not null,
+  kategori_id text not null,
+  akun_id text not null,
+  frekuensi text not null check (frekuensi in ('harian', 'mingguan', 'bulanan', 'tahunan')),
+  tanggal_jatuh_tempo integer not null,
+  terakhir_dicatat date,
+  aktif boolean not null default true,
+  catatan text,
+  created_at timestamptz default now()
+);
+
+-- 7. Tabel Utang & Piutang
+create table if not exists public.debts (
+  id text primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  tipe text not null check (tipe in ('utang', 'piutang')),
+  pihak text not null,
+  total_nominal bigint not null,
+  terbayar bigint not null default 0,
+  tanggal_mulai date not null,
+  tenggat date,
+  status text not null check (status in ('belum_lunas', 'lunas')),
+  catatan text,
+  akun_id text,
+  riwayat jsonb not null default '[]'::jsonb,
+  created_at timestamptz default now()
+);
+
+-- RLS untuk tabel baru
+alter table public.recurring_transactions enable row level security;
+alter table public.debts enable row level security;
+
+create policy "Akses transaksi berulang sendiri" on public.recurring_transactions
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create policy "Akses utang piutang sendiri" on public.debts
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create index if not exists idx_recurring_user on public.recurring_transactions (user_id);
+create index if not exists idx_debts_user on public.debts (user_id);
+
 -- =======================================================
 -- REALTIME SUBSCRIPTION
 -- Mengaktifkan sinkronisasi otomatis langsung (live) antar perangkat
@@ -106,6 +153,8 @@ alter table public.categories replica identity full;
 alter table public.transactions replica identity full;
 alter table public.budgets replica identity full;
 alter table public.goals replica identity full;
+alter table public.recurring_transactions replica identity full;
+alter table public.debts replica identity full;
 
 -- Tambahkan tabel ke publikasi realtime Supabase
 do $$
@@ -143,5 +192,19 @@ begin
     where pubname = 'supabase_realtime' and tablename = 'goals'
   ) then
     alter publication supabase_realtime add table public.goals;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables 
+    where pubname = 'supabase_realtime' and tablename = 'recurring_transactions'
+  ) then
+    alter publication supabase_realtime add table public.recurring_transactions;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables 
+    where pubname = 'supabase_realtime' and tablename = 'debts'
+  ) then
+    alter publication supabase_realtime add table public.debts;
   end if;
 end $$;

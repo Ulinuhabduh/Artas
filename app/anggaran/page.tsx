@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { useFund } from "@/hooks/useFund";
-import { Card, Field, Input, JudulHalaman, Kosong, Progress, Select, Tombol, TombolIkon } from "@/components/ui";
+import { Card, Field, Input, InputRupiah, JudulHalaman, Kosong, Progress, Select, Tombol, TombolIkon } from "@/components/ui";
 import { KatIcon, ITrash, IBar } from "@/components/icons";
-import { bulanDariTanggal, bulanIni, formatBulan, formatRp, parseRp } from "@/lib/format";
+import { bulanDariTanggal, bulanIni, formatBulan, parseRp } from "@/lib/format";
+import { usePrivacy } from "@/lib/privacy";
 
 export default function AnggaranPage() {
   const fund = useFund();
+  const { formatUang } = usePrivacy();
   const [bulan, setBulan] = useState(bulanIni());
   const [kategoriId, setKategoriId] = useState("");
   const [batasStr, setBatasStr] = useState("");
@@ -57,16 +59,16 @@ export default function AnggaranPage() {
       <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
         <Card indeks={0} className="!p-3 sm:!p-5">
           <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Total anggaran</p>
-          <p className="tnum mt-1 font-display text-sm sm:text-2xl font-bold tracking-tight text-white truncate">{formatRp(totalBatas)}</p>
+          <p className="tnum mt-1 font-display text-sm sm:text-2xl font-bold tracking-tight text-white truncate">{formatUang(totalBatas)}</p>
         </Card>
         <Card indeks={1} className="!p-3 sm:!p-5">
           <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Terpakai</p>
-          <p className="tnum mt-1 font-display text-sm sm:text-2xl font-bold tracking-tight text-rose-400 truncate">{formatRp(totalPakai)}</p>
+          <p className="tnum mt-1 font-display text-sm sm:text-2xl font-bold tracking-tight text-rose-400 truncate">{formatUang(totalPakai)}</p>
         </Card>
         <Card indeks={2} className="!p-3 sm:!p-5">
           <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Sisa</p>
           <p className={`tnum mt-1 font-display text-sm sm:text-2xl font-bold tracking-tight truncate ${totalBatas - totalPakai >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-            {formatRp(totalBatas - totalPakai)}
+            {formatUang(totalBatas - totalPakai)}
           </p>
         </Card>
       </div>
@@ -89,7 +91,7 @@ export default function AnggaranPage() {
               <Input type="month" value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
             </Field>
             <Field label="Batas (Rp)" error={galat}>
-              <Input inputMode="numeric" placeholder="cth 1000000" value={batasStr} onChange={(e) => setBatasStr(e.target.value)} />
+              <InputRupiah placeholder="0" value={batasStr} onChange={(e) => setBatasStr(e.target.value)} />
             </Field>
           </div>
           <div className="flex items-end sm:col-span-1">
@@ -115,7 +117,7 @@ export default function AnggaranPage() {
                     <span>{kat.name}</span>
                   </p>
                   <div className="flex items-center gap-2">
-                    <p className="tnum text-xs font-semibold text-slate-400">{formatRp(pakai)} / {formatRp(ang?.batas ?? 0)}</p>
+                    <p className="tnum text-xs font-semibold text-slate-400">{formatUang(pakai)} / {formatUang(ang?.batas ?? 0)}</p>
                     <TombolIkon label={`Hapus anggaran ${kat.name}`} varian="bahaya" onClick={() => ang && fund.hapusAnggaran(ang.id)}><ITrash size={18} /></TombolIkon>
                   </div>
                 </div>
