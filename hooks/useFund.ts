@@ -56,55 +56,9 @@ const AWAL: FundState = {
   debts: [],
 };
 
-const CACHE_KEY = "fund_local_cache_v2";
-
 // Cache in-memory singleton lintas navigasi rute halaman
 let memoryCache: FundState = { ...AWAL };
 let memoryLoaded = false;
-
-function bacaCacheLokal(): FundState | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    if (!raw) return null;
-    const d = JSON.parse(raw);
-    if (d && Array.isArray(d.accounts) && Array.isArray(d.categories)) {
-      return {
-        siap: true,
-        accounts: d.accounts.length ? d.accounts : AKUN_BAWAAN,
-        categories: d.categories.length ? d.categories : KATEGORI_BAWAAN,
-        transactions: Array.isArray(d.transactions) ? d.transactions : [],
-        budgets: Array.isArray(d.budgets) ? d.budgets : [],
-        goals: Array.isArray(d.goals) ? d.goals : [],
-        recurring: Array.isArray(d.recurring) ? d.recurring : [],
-        debts: Array.isArray(d.debts) ? d.debts : [],
-      };
-    }
-  } catch {
-    // Abaikan kegagalan baca cache
-  }
-  return null;
-}
-
-function simpanCacheLokal(s: FundState) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(
-      CACHE_KEY,
-      JSON.stringify({
-        accounts: s.accounts,
-        categories: s.categories,
-        transactions: s.transactions,
-        budgets: s.budgets,
-        goals: s.goals,
-        recurring: s.recurring,
-        debts: s.debts,
-      })
-    );
-  } catch {
-    // Abaikan jika penyimpanan penuh
-  }
-}
 
 async function muatSemua(): Promise<Omit<FundState, "siap">> {
   const [accounts, categories, transactions, budgets, goals, recurring, debts] = await Promise.all([
@@ -192,7 +146,6 @@ export function useFund() {
       memoryCache = sBaru;
       memoryLoaded = true;
       setState(sBaru);
-      simpanCacheLokal(sBaru);
     } catch (err) {
       console.warn("Gagal muatUlang:", err);
       setState((prev) => ({ ...prev, siap: true }));
@@ -202,16 +155,16 @@ export function useFund() {
   useEffect(() => {
     let aktif = true;
 
-    // Sinkronkan dengan cache lokal dan IndexedDB di latar belakang tanpa memblokir render
+    // Sinkronkan data dari IndexedDB di latar belakang tanpa memblokir render awal
     const jalankan = async () => {
       try {
-        // Cek cache lokal asinkron di awal
-        if (!memoryLoaded) {
-          const cache = await Promise.resolve().then(() => bacaCacheLokal());
-          if (cache && aktif) {
-            memoryCache = cache;
-            memoryLoaded = true;
-            setState(cache);
+        // Bersihkan sisa cache localStorage lama jika masih ada
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.removeItem("fund_local_cache_v2");
+            localStorage.removeItem("fund_local_cache");
+          } catch {
+            // Abaikan
           }
         }
 
@@ -231,7 +184,6 @@ export function useFund() {
           memoryCache = sBaru;
           memoryLoaded = true;
           setState(sBaru);
-          simpanCacheLokal(sBaru);
         }
       } catch (err) {
         console.warn("Sinkronisasi latar belakang IndexedDB gagal atau ditunda:", err);
@@ -662,7 +614,8 @@ export function useFund() {
     void clearAllCloudData();
     if (typeof window !== "undefined") {
       try {
-        localStorage.removeItem(CACHE_KEY);
+        localStorage.removeItem("fund_local_cache_v2");
+        localStorage.removeItem("fund_local_cache");
       } catch {
         // Abaikan
       }
@@ -680,7 +633,6 @@ export function useFund() {
     memoryCache = resetState;
     memoryLoaded = true;
     setState(resetState);
-    simpanCacheLokal(resetState);
     beriTahuBerubah();
   }
 

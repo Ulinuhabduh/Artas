@@ -936,6 +936,18 @@ export function setupRealtimeSync(): () => void {
 // SINKRONISASI LENGKAP (Bulk Upload & Download / Reconcile)
 // =======================================================
 
+function isTableMissing(err: { message?: string; code?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return Boolean(
+    err.message?.includes("schema cache") ||
+      err.message?.includes("does not exist") ||
+      err.message?.includes("relation") ||
+      err.code === "42P01" ||
+      err.code === "PGRST204" ||
+      err.code === "PGRST205"
+  );
+}
+
 /** Unggah seluruh data lokal saat ini ke cloud Supabase */
 export async function uploadLocalToSupabase(): Promise<{ success: boolean; message: string }> {
   if (!supabase) return { success: false, message: "Supabase belum dikonfigurasi (.env.local)." };
@@ -1045,7 +1057,13 @@ export async function uploadLocalToSupabase(): Promise<{ success: boolean; messa
         catatan: r.catatan || null,
       }));
       const { error } = await supabase.from("recurring_transactions").upsert(rows);
-      if (error) throw new Error(`Gagal sync transaksi rutin: ${error.message}`);
+      if (error) {
+        if (!isTableMissing(error)) {
+          throw new Error(`Gagal sync transaksi rutin: ${error.message}`);
+        } else {
+          console.warn("Tabel recurring_transactions belum dibuat di Supabase, dilewati.");
+        }
+      }
     }
 
     // 7. Utang & Piutang
@@ -1065,7 +1083,13 @@ export async function uploadLocalToSupabase(): Promise<{ success: boolean; messa
         riwayat: d.riwayat || [],
       }));
       const { error } = await supabase.from("debts").upsert(rows);
-      if (error) throw new Error(`Gagal sync utang/piutang: ${error.message}`);
+      if (error) {
+        if (!isTableMissing(error)) {
+          throw new Error(`Gagal sync utang/piutang: ${error.message}`);
+        } else {
+          console.warn("Tabel debts belum dibuat di Supabase, dilewati.");
+        }
+      }
     }
 
     setLastSyncTime();
@@ -1106,8 +1130,14 @@ export async function downloadSupabaseToLocal(): Promise<{ success: boolean; mes
     if (trxRes.error) throw new Error(`Transaksi: ${trxRes.error.message}`);
     if (bdgRes.error) throw new Error(`Anggaran: ${bdgRes.error.message}`);
     if (golRes.error) throw new Error(`Target: ${golRes.error.message}`);
-    if (recRes.error) throw new Error(`Rutin: ${recRes.error.message}`);
-    if (dbtRes.error) throw new Error(`Utang: ${dbtRes.error.message}`);
+    if (recRes.error) {
+      if (!isTableMissing(recRes.error)) throw new Error(`Rutin: ${recRes.error.message}`);
+      console.warn("Tabel recurring_transactions belum dibuat di Supabase, dilewati.");
+    }
+    if (dbtRes.error) {
+      if (!isTableMissing(dbtRes.error)) throw new Error(`Utang: ${dbtRes.error.message}`);
+      console.warn("Tabel debts belum dibuat di Supabase, dilewati.");
+    }
 
     const cloudAccounts: Akun[] = (accRes.data || []).map((a) => ({
       id: a.id,
@@ -1151,35 +1181,39 @@ export async function downloadSupabaseToLocal(): Promise<{ success: boolean; mes
       catatan: g.catatan || undefined,
     }));
 
-    const cloudRecurring: TransaksiBerulang[] = (recRes.data || []).map((r) => ({
-      id: r.id,
-      nama: r.nama,
-      tipe: r.type,
-      jumlah: Number(r.jumlah),
-      kategoriId: r.kategori_id,
-      akunId: r.akun_id,
-      frekuensi: r.frekuensi,
-      tanggalJatuhTempo: Number(r.tanggal_jatuh_tempo),
-      terakhirDicatat: r.terakhir_dicatat || undefined,
-      aktif: Boolean(r.aktif),
-      catatan: r.catatan || undefined,
-      createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
-    }));
+    const cloudRecurring: TransaksiBerulang[] = (!recRes.error && Array.isArray(recRes.data))
+      ? recRes.data.map((r) => ({
+          id: r.id,
+          nama: r.nama,
+          tipe: r.type,
+          jumlah: Number(r.jumlah),
+          kategoriId: r.kategori_id,
+          akunId: r.akun_id,
+          frekuensi: r.frekuensi,
+          tanggalJatuhTempo: Number(r.tanggal_jatuh_tempo),
+          terakhirDicatat: r.terakhir_dicatat || undefined,
+          aktif: Boolean(r.aktif),
+          catatan: r.catatan || undefined,
+          createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
+        }))
+      : [];
 
-    const cloudDebts: UtangPiutang[] = (dbtRes.data || []).map((d) => ({
-      id: d.id,
-      tipe: d.tipe,
-      pihak: d.pihak,
-      totalNominal: Number(d.total_nominal),
-      terbayar: Number(d.terbayar),
-      tanggalMulai: d.tanggal_mulai,
-      tenggat: d.tenggat || undefined,
-      status: d.status,
-      catatan: d.catatan || undefined,
-      akunId: d.akun_id || undefined,
-      riwayat: Array.isArray(d.riwayat) ? d.riwayat : [],
-      createdAt: d.created_at ? new Date(d.created_at).getTime() : Date.now(),
-    }));
+    const cloudDebts: UtangPiutang[] = (!dbtRes.error && Array.isArray(dbtRes.data))
+      ? dbtRes.data.map((d) => ({
+          id: d.id,
+          tipe: d.tipe,
+          pihak: d.pihak,
+          totalNominal: Number(d.total_nominal),
+          terbayar: Number(d.terbayar),
+          tanggalMulai: d.tanggal_mulai,
+          tenggat: d.tenggat || undefined,
+          status: d.status,
+          catatan: d.catatan || undefined,
+          akunId: d.akun_id || undefined,
+          riwayat: Array.isArray(d.riwayat) ? d.riwayat : [],
+          createdAt: d.created_at ? new Date(d.created_at).getTime() : Date.now(),
+        }))
+      : [];
 
     // Simpan ke IndexedDB lokal dan hapus data lokal yang telah dihapus di cloud
     await db.transaction(
@@ -1197,13 +1231,25 @@ export async function downloadSupabaseToLocal(): Promise<{ success: boolean; mes
           await db.transactions.bulkPut(cloudTransactions);
         }
 
-        // 2. Akun: Simpan akun cloud
+        // 2. Akun: Hapus akun lokal yang sudah tidak ada di cloud jika cloud memiliki akun
         if (cloudAccounts.length > 0) {
+          const cloudAccIds = new Set(cloudAccounts.map((a) => a.id));
+          const localAccs = await db.accounts.toArray();
+          const accsToDelete = localAccs.filter((a) => !cloudAccIds.has(a.id)).map((a) => a.id);
+          if (accsToDelete.length > 0) {
+            await db.accounts.bulkDelete(accsToDelete);
+          }
           await db.accounts.bulkPut(cloudAccounts);
         }
 
-        // 3. Kategori: Simpan kategori cloud
+        // 3. Kategori: Hapus kategori lokal yang sudah tidak ada di cloud jika cloud memiliki kategori
         if (cloudCategories.length > 0) {
+          const cloudKatIds = new Set(cloudCategories.map((k) => k.id));
+          const localKats = await db.categories.toArray();
+          const katsToDelete = localKats.filter((k) => !cloudKatIds.has(k.id)).map((k) => k.id);
+          if (katsToDelete.length > 0) {
+            await db.categories.bulkDelete(katsToDelete);
+          }
           await db.categories.bulkPut(cloudCategories);
         }
 
@@ -1229,26 +1275,30 @@ export async function downloadSupabaseToLocal(): Promise<{ success: boolean; mes
           await db.goals.bulkPut(cloudGoals);
         }
 
-        // 6. Transaksi Berulang: Hapus lokal yang tidak ada di cloud
-        const cloudRecIds = new Set(cloudRecurring.map((r) => r.id));
-        const localRecs = await db.recurring.toArray();
-        const recsToDelete = localRecs.filter((r) => !cloudRecIds.has(r.id)).map((r) => r.id);
-        if (recsToDelete.length > 0) {
-          await db.recurring.bulkDelete(recsToDelete);
-        }
-        if (cloudRecurring.length > 0) {
-          await db.recurring.bulkPut(cloudRecurring);
+        // 6. Transaksi Berulang: Hapus lokal yang tidak ada di cloud jika tabel cloud aktif
+        if (!recRes.error) {
+          const cloudRecIds = new Set(cloudRecurring.map((r) => r.id));
+          const localRecs = await db.recurring.toArray();
+          const recsToDelete = localRecs.filter((r) => !cloudRecIds.has(r.id)).map((r) => r.id);
+          if (recsToDelete.length > 0) {
+            await db.recurring.bulkDelete(recsToDelete);
+          }
+          if (cloudRecurring.length > 0) {
+            await db.recurring.bulkPut(cloudRecurring);
+          }
         }
 
-        // 7. Utang & Piutang: Hapus lokal yang tidak ada di cloud
-        const cloudDbtIds = new Set(cloudDebts.map((d) => d.id));
-        const localDbts = await db.debts.toArray();
-        const dbtsToDelete = localDbts.filter((d) => !cloudDbtIds.has(d.id)).map((d) => d.id);
-        if (dbtsToDelete.length > 0) {
-          await db.debts.bulkDelete(dbtsToDelete);
-        }
-        if (cloudDebts.length > 0) {
-          await db.debts.bulkPut(cloudDebts);
+        // 7. Utang & Piutang: Hapus lokal yang tidak ada di cloud jika tabel cloud aktif
+        if (!dbtRes.error) {
+          const cloudDbtIds = new Set(cloudDebts.map((d) => d.id));
+          const localDbts = await db.debts.toArray();
+          const dbtsToDelete = localDbts.filter((d) => !cloudDbtIds.has(d.id)).map((d) => d.id);
+          if (dbtsToDelete.length > 0) {
+            await db.debts.bulkDelete(dbtsToDelete);
+          }
+          if (cloudDebts.length > 0) {
+            await db.debts.bulkPut(cloudDebts);
+          }
         }
       }
     );
@@ -1275,16 +1325,19 @@ export async function syncOnLogin(): Promise<void> {
     const userId = await getUserId();
     if (!userId) return;
 
-    // Cek apakah di cloud sudah ada transaksi
-    const { count, error: countErr } = await supabase
-      .from("transactions")
-      .select("*", { count: "exact", head: true });
+    // Cek apakah di cloud sudah ada transaksi atau akun
+    const [trxRes, accRes] = await Promise.all([
+      supabase.from("transactions").select("*", { count: "exact", head: true }),
+      supabase.from("accounts").select("*", { count: "exact", head: true }),
+    ]);
 
-    if (countErr) return;
+    const cloudTrxCount = trxRes.count ?? 0;
+    const cloudAccCount = accRes.count ?? 0;
+    const cloudHasData = cloudTrxCount > 0 || cloudAccCount > 0;
 
     const localTrxCount = await db.transactions.count();
 
-    if ((count === 0 || count === null) && localTrxCount > 0) {
+    if (!cloudHasData && localTrxCount > 0) {
       // Cloud masih kosong tapi lokal sudah ada transaksi -> otomatis unggah data lokal ke cloud untuk pertama kali
       await uploadLocalToSupabase();
     } else {
