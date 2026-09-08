@@ -586,6 +586,7 @@ export function useFund() {
   }
 
   async function hapusSemua() {
+    // 1. Bersihkan seluruh tabel IndexedDB lokal
     await db.transaction(
       "rw",
       [
@@ -611,7 +612,14 @@ export function useFund() {
         await db.categories.bulkPut(KATEGORI_BAWAAN);
       }
     );
-    void clearAllCloudData();
+
+    // 2. Bersihkan seluruh data di database Supabase Cloud
+    const resCloud = await clearAllCloudData();
+    if (!resCloud.success && resCloud.message) {
+      console.warn("Peringatan saat menghapus data cloud:", resCloud.message);
+    }
+
+    // 3. Bersihkan sisa cache peramban jika ada
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem("fund_local_cache_v2");
@@ -620,6 +628,7 @@ export function useFund() {
         // Abaikan
       }
     }
+
     const resetState: FundState = {
       siap: true,
       accounts: AKUN_BAWAAN,
@@ -634,6 +643,8 @@ export function useFund() {
     memoryLoaded = true;
     setState(resetState);
     beriTahuBerubah();
+
+    return resCloud;
   }
 
   return {

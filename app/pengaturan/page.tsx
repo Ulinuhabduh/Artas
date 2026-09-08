@@ -33,6 +33,30 @@ export default function PengaturanPage() {
   const [namaKat, setNamaKat] = useState("");
   const [tipeKat, setTipeKat] = useState<"income" | "expense">("expense");
   const [ikonKat, setIkonKat] = useState(DAFTAR_IKON_KAT[0] ?? "keluar");
+  const [sedangHapus, setSedangHapus] = useState(false);
+
+  async function handleHapusSemuaData() {
+    if (
+      !confirm(
+        "PERINGATAN: Yakin ingin menghapus SEMUA data dari database Cloud dan seluruh perangkat? Seluruh transaksi, anggaran, target, dan catatan utang akan dihapus permanen! Pastikan kamu sudah mengunduh cadangan JSON terlebih dahulu."
+      )
+    ) {
+      return;
+    }
+
+    setSedangHapus(true);
+    setPesan("");
+    try {
+      await fund.hapusSemua();
+      setOk(true);
+      setPesan("Seluruh data di basis data Cloud dan seluruh perangkat berhasil dihapus bersih.");
+    } catch (err) {
+      setOk(false);
+      setPesan(`Gagal menghapus data: ${err instanceof Error ? err.message : "Terjadi kesalahan"}`);
+    } finally {
+      setSedangHapus(false);
+    }
+  }
 
   async function handleImpor(f: File | undefined) {
     if (!f) return;
@@ -178,10 +202,17 @@ export default function PengaturanPage() {
 
           <div className="mt-4 rounded-xl border border-rose-500/20 bg-rose-500/5 p-3.5">
             <p className="text-xs font-bold tracking-wider text-rose-400">ZONA BERBAHAYA</p>
-            <p className="mt-1 text-xs text-slate-400">Menghapus seluruh transaksi, akun, anggaran, dan target di peramban ini.</p>
+            <p className="mt-1 text-xs text-slate-400">
+              Menghapus seluruh transaksi, anggaran, target, dan catatan utang dari basis data Cloud Supabase dan seluruh perangkat yang terhubung. Tidak ada data yang tersisa di peramban.
+            </p>
             <div className="mt-2.5">
-              <Tombol kecil varian="bahaya" onClick={() => confirm("Yakin ingin menghapus SEMUA data di perangkat ini? Pastikan kamu sudah mengunduh cadangan JSON terlebih dahulu!") && fund.hapusSemua()}>
-                <ITrash size={16} /> Hapus Seluruh Data Perangkat
+              <Tombol
+                kecil
+                varian="bahaya"
+                disabled={sedangHapus}
+                onClick={handleHapusSemuaData}
+              >
+                <ITrash size={16} /> {sedangHapus ? "Menghapus Database..." : "Hapus Seluruh Data (Database & Perangkat)"}
               </Tombol>
             </div>
           </div>

@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { beriTahuBerubah, db } from "./db";
+import { AKUN_BAWAAN, KATEGORI_BAWAAN } from "./seed";
 import { supabase } from "./supabase";
 import type {
   Akun,
@@ -494,10 +495,10 @@ export async function deleteDebtFromCloud(id: string): Promise<void> {
   }
 }
 
-export async function clearAllCloudData(): Promise<void> {
-  if (!supabase) return;
+export async function clearAllCloudData(): Promise<{ success: boolean; message?: string }> {
+  if (!supabase) return { success: true };
   const userId = await getUserId();
-  if (!userId) return;
+  if (!userId) return { success: true };
 
   try {
     if (activeChannel) {
@@ -508,17 +509,57 @@ export async function clearAllCloudData(): Promise<void> {
       });
     }
 
-    await Promise.all([
+    // 1. Hapus seluruh data transaksi, anggaran, target, rutin, dan utang di Supabase
+    const [tRes, bRes, gRes, rRes, dRes] = await Promise.all([
       supabase.from("transactions").delete().eq("user_id", userId),
       supabase.from("budgets").delete().eq("user_id", userId),
       supabase.from("goals").delete().eq("user_id", userId),
-      supabase.from("accounts").delete().eq("user_id", userId),
-      supabase.from("categories").delete().eq("user_id", userId),
       supabase.from("recurring_transactions").delete().eq("user_id", userId),
       supabase.from("debts").delete().eq("user_id", userId),
     ]);
+
+    for (const res of [tRes, bRes, gRes, rRes, dRes]) {
+      if (res.error && !isTableMissing(res.error)) {
+        console.warn("Peringatan saat menghapus tabel cloud:", res.error.message);
+      }
+    }
+
+    // 2. Hapus seluruh akun dan kategori kustom di cloud
+    await Promise.all([
+      supabase.from("accounts").delete().eq("user_id", userId),
+      supabase.from("categories").delete().eq("user_id", userId),
+    ]);
+
+    // 3. Masukkan kembali akun bawaan & kategori bawaan bersih (saldo 0) ke cloud
+    const accRows = AKUN_BAWAAN.map((a) => ({
+      id: a.id,
+      user_id: userId,
+      name: a.name,
+      type: a.type,
+      saldo_awal: 0,
+    }));
+    const katRows = KATEGORI_BAWAAN.map((k) => ({
+      id: k.id,
+      user_id: userId,
+      name: k.name,
+      type: k.type,
+      icon: k.icon,
+      color: k.color,
+    }));
+
+    await Promise.all([
+      supabase.from("accounts").upsert(accRows),
+      supabase.from("categories").upsert(katRows),
+    ]);
+
+    setLastSyncTime();
+    return { success: true };
   } catch (err) {
     console.warn("Gagal menghapus data di cloud:", err);
+    return {
+      success: false,
+      message: err instanceof Error ? err.message : "Terjadi kesalahan saat menghapus data di database cloud",
+    };
   }
 }
 
@@ -630,13 +671,37 @@ export function setupRealtimeSync(): () => void {
       }
     })
     .on("broadcast", { event: "clear_all_data" }, async () => {
-      await Promise.all([
-        db.transactions.clear(),
-        db.budgets.clear(),
-        db.goals.clear(),
-        db.recurring.clear(),
-        db.debts.clear(),
-      ]);
+      await db.transaction(
+        "rw",
+        [
+          db.accounts,
+          db.categories,
+          db.transactions,
+          db.budgets,
+          db.goals,
+          db.recurring,
+          db.debts,
+        ],
+        async () => {
+          await Promise.all([
+            db.accounts.clear(),
+            db.categories.clear(),
+            db.transactions.clear(),
+            db.budgets.clear(),
+            db.goals.clear(),
+            db.recurring.clear(),
+            db.debts.clear(),
+          ]);
+          await db.accounts.bulkPut(AKUN_BAWAAN);
+          await db.categories.bulkPut(KATEGORI_BAWAAN);
+        }
+      );
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.removeItem("fund_local_cache_v2");
+          localStorage.removeItem("fund_local_cache");
+        } catch {}
+      }
       beriTahuBerubah();
     });
 
@@ -1336,12 +1401,13 @@ export async function syncOnLogin(): Promise<void> {
     const cloudHasData = cloudTrxCount > 0 || cloudAccCount > 0;
 
     const localTrxCount = await db.transactions.count();
+    const hasSyncedBefore = Boolean(getLastSyncTime());
 
-    if (!cloudHasData && localTrxCount > 0) {
-      // Cloud masih kosong tapi lokal sudah ada transaksi -> otomatis unggah data lokal ke cloud untuk pertama kali
+    if (!cloudHasData && localTrxCount > 0 && !hasSyncedBefore) {
+      // Cloud masih kosong tapi perangkat baru pertama kali terhubung dari mode offline murni
       await uploadLocalToSupabase();
     } else {
-      // Unduh data terbaru dari cloud ke lokal dan sinkronkan penghapusan
+      // Unduh data terbaru dari cloud ke lokal dan selaraskan (hapus data lokal jika di cloud sudah dihapus)
       await downloadSupabaseToLocal();
     }
   } catch (err) {
