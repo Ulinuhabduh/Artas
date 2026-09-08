@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useFund } from "@/hooks/useFund";
-import { Card, Field, Input, JudulHalaman, Kosong, Modal, Select, Tombol, TombolIkon } from "@/components/ui";
+import { Card, Field, Input, JudulHalaman, Kosong, Modal, Select, Tombol } from "@/components/ui";
 import { KatIcon, IPlus, IPencil, ITrash, IReceipt } from "@/components/icons";
 import { formatRp, formatTanggal, hariIni, parseRp } from "@/lib/format";
 import type { TipeTransaksi, Transaksi } from "@/lib/types";
@@ -49,21 +49,25 @@ export default function TransaksiPage() {
         aksi={<Tombol onClick={mulaiTambah}><IPlus size={18} /> Tambah</Tombol>}
       />
 
-      <Card className="mb-4" indeks={0}>
-        <div className="grid gap-2.5 sm:grid-cols-3">
-          <Input aria-label="Cari transaksi" placeholder="Cari kategori / catatan / nominal…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <Select aria-label="Filter kategori" value={filterKat} onChange={(e) => setFilterKat(e.target.value)}>
-            <option value="">Semua kategori</option>
-            {fund.categories.map((k) => (
-              <option key={k.id} value={k.id}>{k.name}</option>
-            ))}
-          </Select>
-          <Select aria-label="Filter akun" value={filterAkun} onChange={(e) => setFilterAkun(e.target.value)}>
-            <option value="">Semua akun</option>
-            {fund.accounts.map((a) => (
-              <option key={a.id} value={a.id}>{a.name}</option>
-            ))}
-          </Select>
+      <Card className="mb-3.5 sm:mb-4 !p-2.5 sm:!p-4" indeks={0}>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="sm:col-span-1">
+            <Input aria-label="Cari transaksi" placeholder="Cari kategori / catatan / nominal…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:col-span-2 sm:grid-cols-2">
+            <Select aria-label="Filter kategori" value={filterKat} onChange={(e) => setFilterKat(e.target.value)}>
+              <option value="">Semua kategori</option>
+              {fund.categories.map((k) => (
+                <option key={k.id} value={k.id}>{k.name}</option>
+              ))}
+            </Select>
+            <Select aria-label="Filter akun" value={filterAkun} onChange={(e) => setFilterAkun(e.target.value)}>
+              <option value="">Semua akun</option>
+              {fund.accounts.map((a) => (
+                <option key={a.id} value={a.id}>{a.name}</option>
+              ))}
+            </Select>
+          </div>
         </div>
       </Card>
 
@@ -76,23 +80,46 @@ export default function TransaksiPage() {
               const kat = fund.petaKategori.get(t.kategoriId);
               const akun = fund.petaAkun.get(t.akunId);
               return (
-                <li key={t.id} className="anim-item flex items-center gap-3 px-3.5 py-3 transition-colors duration-150 hover:bg-white/[0.02] sm:px-5">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: `${kat?.color ?? "#64748b"}25`, color: kat?.color ?? "#64748b" }}>
-                    <KatIcon name={kat?.icon ?? ""} size={20} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-white">{kat?.name ?? "-"}</p>
-                    <p className="truncate text-xs text-slate-400">
-                      {formatTanggal(t.tanggal)} • {akun?.name ?? "-"}
-                      {t.catatan ? ` • ${t.catatan}` : ""}
-                    </p>
+                <li key={t.id} className="anim-item flex items-center justify-between gap-2.5 px-3 py-3 transition-colors duration-150 hover:bg-white/[0.02] sm:gap-4 sm:px-5">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11" style={{ background: `${kat?.color ?? "#64748b"}25`, color: kat?.color ?? "#64748b" }}>
+                      <KatIcon name={kat?.icon ?? ""} size={19} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-1.5 sm:justify-start">
+                        <p className="truncate text-sm font-bold text-white">{kat?.name ?? "-"}</p>
+                        <p className={`tnum text-sm font-bold sm:hidden shrink-0 ${t.type === "income" ? "text-emerald-400" : "text-rose-400"}`}>
+                          {t.type === "income" ? "+" : "−"}{formatRp(t.jumlah)}
+                        </p>
+                      </div>
+                      <p className="truncate text-[11px] sm:text-xs text-slate-400">
+                        {formatTanggal(t.tanggal)} • {akun?.name ?? "-"}
+                        {t.catatan ? ` • ${t.catatan}` : ""}
+                      </p>
+                    </div>
                   </div>
-                  <p className={`tnum shrink-0 text-sm font-bold ${t.type === "income" ? "text-emerald-400" : "text-rose-400"}`}>
+
+                  <p className={`tnum hidden shrink-0 text-sm font-bold sm:block ${t.type === "income" ? "text-emerald-400" : "text-rose-400"}`}>
                     {t.type === "income" ? "+" : "−"}{formatRp(t.jumlah)}
                   </p>
-                  <div className="flex shrink-0 gap-1">
-                    <TombolIkon label={`Ubah transaksi ${kat?.name ?? ""}`} varian="sukses" onClick={() => mulaiUbah(t)}><IPencil size={18} /></TombolIkon>
-                    <TombolIkon label={`Hapus transaksi ${kat?.name ?? ""}`} varian="bahaya" onClick={() => hapus(t.id)}><ITrash size={18} /></TombolIkon>
+
+                  <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                    <button
+                      type="button"
+                      onClick={() => mulaiUbah(t)}
+                      aria-label={`Ubah transaksi ${kat?.name ?? ""}`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-emerald-400 transition-colors hover:bg-emerald-500/15 active:scale-95 sm:min-h-[44px] sm:min-w-[44px]"
+                    >
+                      <IPencil size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => hapus(t.id)}
+                      aria-label={`Hapus transaksi ${kat?.name ?? ""}`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-rose-400 transition-colors hover:bg-rose-500/15 active:scale-95 sm:min-h-[44px] sm:min-w-[44px]"
+                    >
+                      <ITrash size={17} />
+                    </button>
                   </div>
                 </li>
               );
@@ -154,7 +181,7 @@ function FormTransaksi({ editData, onTutup }: { editData: Transaksi | null; onTu
   return (
     <Modal judul={editData ? "Ubah transaksi" : "Tambah transaksi"} onTutup={onTutup}>
       {!editData ? (
-        <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-xl border border-white/10 bg-slate-950/70 p-1 text-sm font-bold" role="tablist" aria-label="Jenis transaksi">
+        <div className="mb-3.5 grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-slate-950/70 p-1 text-xs sm:text-sm font-bold" role="tablist" aria-label="Jenis transaksi">
           {(["expense", "income", "transfer"] as TabForm[]).map((t) => {
             const aktif = tab === t;
             const cls = aktif
@@ -171,9 +198,9 @@ function FormTransaksi({ editData, onTutup }: { editData: Transaksi | null; onTu
                 role="tab"
                 aria-selected={aktif}
                 onClick={() => { setTab(t); setGalat(""); }}
-                className={`min-h-[44px] cursor-pointer rounded-lg py-2 transition-all duration-200 ${cls}`}
+                className={`min-h-[42px] cursor-pointer rounded-lg py-2 px-1 text-center truncate tracking-tight transition-all duration-200 ${cls}`}
               >
-                {t === "expense" ? "− Pengeluaran" : t === "income" ? "+ Pemasukan" : "⇄ Transfer"}
+                {t === "expense" ? "− Keluar" : t === "income" ? "+ Masuk" : "⇄ Transfer"}
               </button>
             );
           })}

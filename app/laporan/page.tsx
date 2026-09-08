@@ -49,86 +49,115 @@ export default function LaporanPage() {
         judul="Laporan Keuangan"
         sub={`Rincian per kategori • ${formatBulan(bulan)} dan tren 6 bulan`}
         aksi={
-          <>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             <input
               type="month"
               value={bulan}
               aria-label="Pilih bulan"
               onChange={(e) => e.target.value && setBulan(e.target.value)}
-              className="min-h-[44px] rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2 text-sm text-slate-100 outline-none transition-all duration-200 hover:border-white/20 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+              className="min-h-[44px] w-full rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2 text-base text-slate-100 outline-none transition-all duration-200 hover:border-white/20 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 sm:w-auto sm:text-sm"
             />
-            <Tombol varian="kedua" kecil onClick={() => exportCSVTransaksi(bulan)}><IDownload size={16} /> CSV Bulan Ini</Tombol>
-            <Tombol varian="kedua" kecil onClick={() => exportCSVRingkasan()}><IDownload size={16} /> CSV Ringkasan</Tombol>
-          </>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <Tombol varian="kedua" kecil onClick={() => exportCSVTransaksi(bulan)}><IDownload size={16} /> CSV Bulan</Tombol>
+              <Tombol varian="kedua" kecil onClick={() => exportCSVRingkasan()}><IDownload size={16} /> CSV Semua</Tombol>
+            </div>
+          </div>
         }
       />
 
-      <div className="grid gap-3.5 sm:grid-cols-3">
-        <Card indeks={0}>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Pemasukan</p>
-          <p className="tnum mt-1.5 font-display text-2xl font-bold tracking-tight text-emerald-400 sm:text-3xl">{formatRp(ringkas.masuk)}</p>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
+        <Card indeks={0} className="!p-3 sm:!p-5">
+          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Pemasukan</p>
+          <p className="tnum mt-1 font-display text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight text-emerald-400 truncate">{formatRp(ringkas.masuk)}</p>
         </Card>
-        <Card indeks={1}>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Pengeluaran</p>
-          <p className="tnum mt-1.5 font-display text-2xl font-bold tracking-tight text-rose-400 sm:text-3xl">{formatRp(ringkas.keluar)}</p>
+        <Card indeks={1} className="!p-3 sm:!p-5">
+          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Pengeluaran</p>
+          <p className="tnum mt-1 font-display text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight text-rose-400 truncate">{formatRp(ringkas.keluar)}</p>
         </Card>
-        <Card indeks={2}>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Selisih (bersih)</p>
-          <p className={`tnum mt-1.5 font-display text-2xl font-bold tracking-tight sm:text-3xl ${ringkas.selisih >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+        <Card indeks={2} className="!p-3 sm:!p-5">
+          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Selisih</p>
+          <p className={`tnum mt-1 font-display text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight truncate ${ringkas.selisih >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
             {formatRp(ringkas.selisih)}
           </p>
-          <p className="tnum mt-1 text-xs text-slate-400 font-medium">
-            Tingkat tabungan: <span className="font-bold text-slate-200">{ringkas.masuk > 0 ? `${Math.round((ringkas.selisih / ringkas.masuk) * 100)}%` : "—"}</span>
+          <p className="tnum mt-0.5 text-[10px] sm:text-xs text-slate-400 font-medium truncate">
+            Tabungan: <span className="font-bold text-slate-200">{ringkas.masuk > 0 ? `${Math.round((ringkas.selisih / ringkas.masuk) * 100)}%` : "—"}</span>
           </p>
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-3.5 lg:grid-cols-2">
+      <div className="mt-3.5 sm:mt-4 grid gap-3 sm:gap-3.5 lg:grid-cols-2">
         <Card indeks={3}>
-          <h3 className="mb-3 font-display text-base font-bold text-white">Komposisi pengeluaran</h3>
+          <h3 className="mb-3 font-display text-sm sm:text-base font-bold text-white">Komposisi pengeluaran</h3>
           {donat.length ? <GrafikDonat data={donat} /> : <Kosong teks="Belum ada pengeluaran bulan ini." />}
         </Card>
         <Card indeks={4}>
-          <h3 className="mb-3 font-display text-base font-bold text-white">Tren arus kas 6 bulan</h3>
+          <h3 className="mb-3 font-display text-sm sm:text-base font-bold text-white">Tren arus kas 6 bulan</h3>
           <GrafikBar data={bar} />
         </Card>
       </div>
 
-      <Card className="mt-4" indeks={5}>
-        <h3 className="mb-3.5 font-display text-base font-bold text-white">Rincian per kategori — {formatBulan(bulan)}</h3>
+      <Card className="mt-3.5 sm:mt-4 !p-3 sm:!p-5" indeks={5}>
+        <h3 className="mb-3 font-display text-sm sm:text-base font-bold text-white">Rincian per kategori — {formatBulan(bulan)}</h3>
         {perKategori.length === 0 ? (
           <Kosong ikon={<IBar size={32} />} teks="Belum ada transaksi di bulan ini." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-sm">
-              <thead>
-                <tr className="border-b border-white/[0.08] text-left text-xs uppercase tracking-wider text-slate-400">
-                  <th className="pb-3 pr-3 font-semibold">Kategori</th>
-                  <th className="pb-3 pr-3 text-right font-semibold">Pemasukan</th>
-                  <th className="pb-3 pr-3 text-right font-semibold">Pengeluaran</th>
-                  <th className="pb-3 text-right font-semibold">Selisih Bersih</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                {perKategori.map((d) => {
-                  const bersih = d.masuk - d.keluar;
-                  return (
-                    <tr key={d.nama} className="transition-colors hover:bg-white/[0.02]">
-                      <td className="py-3 pr-3 font-semibold text-slate-100 flex items-center gap-2">
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.warna }} />
-                        {d.nama}
-                      </td>
-                      <td className="tnum py-3 pr-3 text-right font-medium text-emerald-400">{d.masuk ? formatRp(d.masuk) : "—"}</td>
-                      <td className="tnum py-3 pr-3 text-right font-medium text-rose-400">{d.keluar ? formatRp(d.keluar) : "—"}</td>
-                      <td className={`tnum py-3 text-right font-bold ${bersih >= 0 ? "text-emerald-300" : "text-rose-400"}`}>
-                        {formatRp(bersih)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            {/* Mobile list view (clean, no horizontal scroll) */}
+            <div className="grid divide-y divide-white/[0.06] sm:hidden">
+              {perKategori.map((d) => {
+                const bersih = d.masuk - d.keluar;
+                return (
+                  <div key={d.nama} className="py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-sm font-bold text-white truncate">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: d.warna }} />
+                        <span className="truncate">{d.nama}</span>
+                      </span>
+                      <span className={`tnum text-xs font-bold shrink-0 ${bersih >= 0 ? "text-emerald-300" : "text-rose-400"}`}>
+                        Net: {formatRp(bersih)}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400 pl-4.5">
+                      <span className="tnum">Masuk: <b className="font-semibold text-emerald-400">{d.masuk ? formatRp(d.masuk) : "—"}</b></span>
+                      <span className="tnum">Keluar: <b className="font-semibold text-rose-400">{d.keluar ? formatRp(d.keluar) : "—"}</b></span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop table view */}
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-white/[0.08] text-left text-xs uppercase tracking-wider text-slate-400">
+                    <th className="pb-3 pr-3 font-semibold">Kategori</th>
+                    <th className="pb-3 pr-3 text-right font-semibold">Pemasukan</th>
+                    <th className="pb-3 pr-3 text-right font-semibold">Pengeluaran</th>
+                    <th className="pb-3 text-right font-semibold">Selisih Bersih</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {perKategori.map((d) => {
+                    const bersih = d.masuk - d.keluar;
+                    return (
+                      <tr key={d.nama} className="transition-colors hover:bg-white/[0.02]">
+                        <td className="py-3 pr-3 font-semibold text-slate-100 flex items-center gap-2">
+                          <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.warna }} />
+                          {d.nama}
+                        </td>
+                        <td className="tnum py-3 pr-3 text-right font-medium text-emerald-400">{d.masuk ? formatRp(d.masuk) : "—"}</td>
+                        <td className="tnum py-3 pr-3 text-right font-medium text-rose-400">{d.keluar ? formatRp(d.keluar) : "—"}</td>
+                        <td className={`tnum py-3 text-right font-bold ${bersih >= 0 ? "text-emerald-300" : "text-rose-400"}`}>
+                          {formatRp(bersih)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
 

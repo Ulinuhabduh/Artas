@@ -49,47 +49,51 @@ export default function AnggaranPage() {
             value={bulan}
             aria-label="Pilih bulan"
             onChange={(e) => e.target.value && setBulan(e.target.value)}
-            className="min-h-[44px] rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2 text-sm text-slate-100 outline-none transition-all duration-200 hover:border-white/20 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+            className="min-h-[44px] w-full sm:w-auto rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2 text-base text-slate-100 outline-none transition-all duration-200 hover:border-white/20 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 sm:text-sm"
           />
         }
       />
 
-      <div className="grid gap-3.5 sm:grid-cols-3">
-        <Card indeks={0}>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Total anggaran</p>
-          <p className="tnum mt-1 font-display text-2xl font-bold tracking-tight text-white">{formatRp(totalBatas)}</p>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
+        <Card indeks={0} className="!p-3 sm:!p-5">
+          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Total anggaran</p>
+          <p className="tnum mt-1 font-display text-sm sm:text-2xl font-bold tracking-tight text-white truncate">{formatRp(totalBatas)}</p>
         </Card>
-        <Card indeks={1}>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Terpakai</p>
-          <p className="tnum mt-1 font-display text-2xl font-bold tracking-tight text-rose-400">{formatRp(totalPakai)}</p>
+        <Card indeks={1} className="!p-3 sm:!p-5">
+          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Terpakai</p>
+          <p className="tnum mt-1 font-display text-sm sm:text-2xl font-bold tracking-tight text-rose-400 truncate">{formatRp(totalPakai)}</p>
         </Card>
-        <Card indeks={2}>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Sisa anggaran</p>
-          <p className={`tnum mt-1 font-display text-2xl font-bold tracking-tight ${totalBatas - totalPakai >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+        <Card indeks={2} className="!p-3 sm:!p-5">
+          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Sisa</p>
+          <p className={`tnum mt-1 font-display text-sm sm:text-2xl font-bold tracking-tight truncate ${totalBatas - totalPakai >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
             {formatRp(totalBatas - totalPakai)}
           </p>
         </Card>
       </div>
 
-      <Card className="mt-4" indeks={3}>
-        <h3 className="mb-3.5 font-display text-base font-bold text-white">Atur / ubah anggaran</h3>
-        <form onSubmit={simpan} className="grid gap-3 sm:grid-cols-4" noValidate>
-          <Field label="Kategori pengeluaran">
-            <Select value={kategoriId} onChange={(e) => setKategoriId(e.target.value)}>
-              <option value="">— pilih kategori —</option>
-              {fund.categories.filter((k) => k.type === "expense").map((k) => (
-                <option key={k.id} value={k.id}>{k.name}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Bulan">
-            <Input type="month" value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
-          </Field>
-          <Field label="Batas belanja (Rp)" error={galat}>
-            <Input inputMode="numeric" placeholder="cth 1000000" value={batasStr} onChange={(e) => setBatasStr(e.target.value)} />
-          </Field>
-          <div className="flex items-end">
-            <Tombol type="submit" penuh>Simpan Anggaran</Tombol>
+      <Card className="mt-3.5 sm:mt-4 !p-3 sm:!p-5" indeks={3}>
+        <h3 className="mb-3 font-display text-sm sm:text-base font-bold text-white">Atur / ubah anggaran</h3>
+        <form onSubmit={simpan} className="grid gap-2.5 sm:grid-cols-4 sm:gap-3" noValidate>
+          <div className="sm:col-span-1">
+            <Field label="Kategori pengeluaran">
+              <Select value={kategoriId} onChange={(e) => setKategoriId(e.target.value)}>
+                <option value="">— pilih kategori —</option>
+                {fund.categories.filter((k) => k.type === "expense").map((k) => (
+                  <option key={k.id} value={k.id}>{k.name}</option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:col-span-2 sm:grid-cols-2 sm:gap-3">
+            <Field label="Bulan">
+              <Input type="month" value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+            </Field>
+            <Field label="Batas (Rp)" error={galat}>
+              <Input inputMode="numeric" placeholder="cth 1000000" value={batasStr} onChange={(e) => setBatasStr(e.target.value)} />
+            </Field>
+          </div>
+          <div className="flex items-end sm:col-span-1">
+            <Tombol type="submit" penuh>Simpan</Tombol>
           </div>
         </form>
       </Card>

@@ -12,6 +12,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#0f172a",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -32,9 +35,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Lewati ke konten utama
         </a>
 
-        <div className="mx-auto flex min-h-screen max-w-6xl lg:gap-6">
+        <div className="mx-auto flex min-h-screen max-w-6xl flex-col lg:flex-row lg:gap-6">
           <Nav />
-          <main id="konten" className="w-full min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 lg:pb-12 lg:pt-6">
+          <main id="konten" className="w-full min-w-0 flex-1 px-3.5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pt-4 lg:pb-12 lg:pt-6">
             {children}
             <footer className="mt-12 border-t border-white/[0.08] pt-6 text-center text-xs text-slate-400">
               <p className="flex flex-wrap items-center justify-center gap-2">

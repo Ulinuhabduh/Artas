@@ -87,7 +87,7 @@ export default function PengaturanPage() {
             <Tombol penuh onClick={() => exportJSON()}>
               <IDownload size={18} /> Unduh File Cadangan Penuh (.JSON)
             </Tombol>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
               <Tombol varian="kedua" kecil onClick={() => exportCSVTransaksi()}>
                 <IDownload size={16} /> CSV Semua Transaksi
               </Tombol>
@@ -191,7 +191,7 @@ export default function PengaturanPage() {
             <Field label="Nama akun baru">
               <Input value={namaAkun} onChange={(e) => setNamaAkun(e.target.value)} placeholder="cth: Bank Mandiri, GoPay, Tunai" maxLength={40} />
             </Field>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
               <Field label="Jenis akun">
                 <Select value={tipeAkun} onChange={(e) => setTipeAkun(e.target.value as TipeAkun)}>
                   {(Object.keys(LABEL_AKUN) as TipeAkun[]).map((t) => <option key={t} value={t}>{LABEL_AKUN[t]}</option>)}
@@ -201,20 +201,22 @@ export default function PengaturanPage() {
                 <Input inputMode="numeric" value={saldoAwalStr} onChange={(e) => setSaldoAwalStr(e.target.value)} placeholder="0" />
               </Field>
             </div>
-            <Tombol type="submit" kecil><IPlus size={16} /> Tambah Akun</Tombol>
+            <div className="mt-0.5">
+              <Tombol type="submit" kecil penuh><IPlus size={16} /> Tambah Akun</Tombol>
+            </div>
           </form>
 
           <ul className="divide-y divide-white/[0.06]">
             {fund.accounts.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
-                <div>
-                  <p className="font-bold text-slate-100 flex items-center gap-2">
-                    {a.name}
-                    <span className="rounded-md border border-white/10 bg-slate-800/80 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-slate-100 flex items-center gap-2 truncate">
+                    <span className="truncate">{a.name}</span>
+                    <span className="rounded-md border border-white/10 bg-slate-800/80 px-2 py-0.5 text-[10px] font-semibold text-slate-300 shrink-0">
                       {LABEL_AKUN[a.type]}
                     </span>
                   </p>
-                  <p className="tnum text-xs text-slate-400">Saldo saat ini: <b className="font-semibold text-slate-200">{formatRp(fund.saldoPerAkun.get(a.id) ?? 0)}</b></p>
+                  <p className="tnum text-xs text-slate-400 truncate">Saldo: <b className="font-semibold text-slate-200">{formatRp(fund.saldoPerAkun.get(a.id) ?? 0)}</b></p>
                 </div>
                 <TombolIkon label={`Hapus akun ${a.name}`} varian="bahaya" onClick={() => fund.hapusAkun(a.id).catch((e) => alert(e instanceof Error ? e.message : "Gagal"))}>
                   <ITrash size={18} />
@@ -236,7 +238,7 @@ export default function PengaturanPage() {
             <Field label="Nama kategori baru">
               <Input value={namaKat} onChange={(e) => setNamaKat(e.target.value)} placeholder="cth: Langganan SaaS, Kopi" maxLength={40} />
             </Field>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
               <Field label="Jenis">
                 <Select value={tipeKat} onChange={(e) => setTipeKat(e.target.value as "income" | "expense")}>
                   <option value="expense">Pengeluaran</option>
@@ -248,7 +250,7 @@ export default function PengaturanPage() {
                   {DAFTAR_IKON_KAT.map((k) => <option key={k} value={k}>{k}</option>)}
                 </Select>
               </Field>
-              <div className="flex items-end">
+              <div className="col-span-2 sm:col-span-1 flex items-end">
                 <Tombol type="submit" kecil penuh><IPlus size={16} /> Tambah</Tombol>
               </div>
             </div>

@@ -53,8 +53,8 @@ export default function TargetPage() {
                   {" • "}
                   <span>sisa <b className="font-semibold text-slate-200">{formatRp(Math.max(0, g.target - g.terkumpul))}</b></span>
                 </p>
-                <div className="mt-4 flex gap-2">
-                  <Tombol kecil varian="kedua" onClick={() => setNabungId(g.id)}>
+                <div className="mt-4 flex flex-col sm:flex-row gap-2">
+                  <Tombol kecil varian="kedua" penuh onClick={() => setNabungId(g.id)}>
                     <IPlus size={16} /> Nabung / Tarik Saldo
                   </Tombol>
                 </div>

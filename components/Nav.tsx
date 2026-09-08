@@ -70,32 +70,35 @@ export default function Nav() {
       </aside>
 
       {/* Header mobile */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.08] bg-[#0f172a]/80 px-4 py-3 backdrop-blur-xl lg:hidden">
-        <div className="flex items-center gap-2.5">
-          <span className="font-display flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-lg font-black text-slate-950 shadow-sm">
+      <header className="sticky top-0 z-30 flex w-full items-center justify-between border-b border-white/[0.08] bg-[#0f172a]/90 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur-xl lg:hidden">
+        <Link href="/" className="flex items-center gap-2.5 transition-opacity active:opacity-75">
+          <span className="font-display flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-lg font-black text-slate-950 shadow-sm shadow-emerald-500/20">
             A
           </span>
           <div>
-            <p className="font-display text-base font-bold leading-tight text-white">Artas</p>
-            <p className="text-[11px] text-slate-400">Keuangan Personal</p>
+            <div className="flex items-center gap-1.5">
+              <p className="font-display text-base font-bold leading-tight text-white">Artas</p>
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" title="Data lokal aktif" />
+            </div>
+            <p className="text-[11px] font-medium text-slate-400">Keuangan Personal</p>
           </div>
-        </div>
+        </Link>
         <Link
           href="/pengaturan"
           aria-label="Data dan pengaturan"
           aria-current={dataAktif ? "page" : undefined}
-          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl transition-all duration-200 ${
+          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl transition-all duration-200 active:scale-95 ${
             dataAktif
               ? "bg-emerald-500 font-bold text-slate-950 shadow-[0_0_15px_rgba(16,185,129,0.3)]"
-              : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+              : "border border-white/10 bg-slate-900/60 text-slate-300 hover:bg-white/[0.06] hover:text-white"
           }`}
         >
-          <IGear size={22} />
+          <IGear size={21} />
         </Link>
       </header>
 
       {/* Bottom nav mobile: maksimal 5 item */}
-      <nav aria-label="Navigasi seluler" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#121b2f]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl lg:hidden">
+      <nav aria-label="Navigasi seluler" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#121b2f]/95 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-1 backdrop-blur-2xl shadow-[0_-4px_24px_rgba(0,0,0,0.5)] lg:hidden">
         <ul className="grid grid-cols-5">
           {MENU_MOBILE.map((m) => {
             const aktif = path === m.href;
@@ -104,16 +107,16 @@ export default function Nav() {
                 <Link
                   href={m.href}
                   aria-current={aktif ? "page" : undefined}
-                  className={`flex min-h-[60px] flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-all duration-200 ${
+                  className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 py-1 text-[10px] sm:text-[11px] font-semibold tracking-tight transition-all duration-150 active:scale-95 select-none ${
                     aktif ? "text-emerald-400 font-bold" : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  <span className={`flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-200 ${
-                    aktif ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/30" : "text-slate-400"
+                  <span className={`flex h-7 w-11 items-center justify-center rounded-full transition-all duration-200 ${
+                    aktif ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/35 shadow-[0_0_10px_rgba(16,185,129,0.25)]" : "text-slate-400"
                   }`}>
-                    <m.Ikon size={20} />
+                    <m.Ikon size={19} />
                   </span>
-                  <span>{m.label}</span>
+                  <span className="truncate max-w-[62px] text-center">{m.label}</span>
                 </Link>
               </li>
             );

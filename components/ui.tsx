@@ -12,7 +12,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`anim-item rounded-2xl border border-white/[0.08] bg-[#192134]/75 p-4 shadow-[var(--shadow-card)] backdrop-blur-xl transition-all duration-200 hover:border-white/[0.14] hover:shadow-[var(--shadow-pop)] sm:p-5 text-slate-100 ${className}`}
+      className={`anim-item rounded-2xl border border-white/[0.08] bg-[#192134]/75 p-3.5 shadow-[var(--shadow-card)] backdrop-blur-xl transition-all duration-200 hover:border-white/[0.14] hover:shadow-[var(--shadow-pop)] sm:p-5 text-slate-100 ${className}`}
       style={{ ["--i" as string]: indeks }}
     >
       {children}
@@ -30,12 +30,12 @@ export function JudulHalaman({
   aksi?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-4 sm:mb-6 flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">{judul}</h1>
-        {sub ? <p className="mt-1 text-sm font-medium text-slate-400">{sub}</p> : null}
+        <h1 className="font-display text-xl font-bold tracking-tight text-white sm:text-3xl">{judul}</h1>
+        {sub ? <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm font-medium text-slate-400">{sub}</p> : null}
       </div>
-      {aksi ? <div className="flex flex-wrap items-center gap-2.5">{aksi}</div> : null}
+      {aksi ? <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">{aksi}</div> : null}
     </div>
   );
 }
@@ -140,7 +140,7 @@ export function Field({
 }
 
 const inputCls =
-  "min-h-[44px] w-full rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2.5 text-base text-slate-100 placeholder:text-slate-500 outline-none transition-all duration-200 hover:border-white/20 focus:border-emerald-500 focus:bg-slate-950/90 focus:ring-2 focus:ring-emerald-500/20 sm:text-sm";
+  "min-h-[44px] w-full max-w-full min-w-0 appearance-none rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2.5 text-base text-slate-100 placeholder:text-slate-500 outline-none transition-all duration-200 hover:border-white/20 focus:border-emerald-500 focus:bg-slate-950/90 focus:ring-2 focus:ring-emerald-500/20 sm:text-sm";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputCls} ${props.className ?? ""}`} />;
@@ -202,11 +202,14 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={judul}
-        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-white/10 bg-[#192134]/95 p-5 text-slate-100 shadow-[var(--shadow-pop)] backdrop-blur-2xl sm:rounded-3xl sm:p-6"
+        className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-white/10 bg-[#192134]/95 p-4 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-slate-100 shadow-[var(--shadow-pop)] backdrop-blur-2xl sm:rounded-3xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between border-b border-white/[0.08] pb-3">
-          <h2 className="font-display text-lg font-bold tracking-tight text-white">{judul}</h2>
+        {/* Mobile bottom sheet drag indicator */}
+        <div className="mx-auto -mt-1 mb-3 h-1.5 w-12 rounded-full bg-white/20 sm:hidden" aria-hidden="true" />
+        
+        <div className="mb-3.5 flex items-center justify-between border-b border-white/[0.08] pb-3">
+          <h2 className="font-display text-base font-bold tracking-tight text-white sm:text-lg">{judul}</h2>
           <TombolIkon label="Tutup dialog" onClick={onTutup}>
             <IX size={20} />
           </TombolIkon>

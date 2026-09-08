@@ -66,29 +66,29 @@ export default function Dasbor() {
         judul="Dasbor"
         sub={`Ringkasan keuangan • ${formatBulan(bulan)}`}
         aksi={
-          <>
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <input
               type="month"
               value={bulan}
               aria-label="Pilih bulan"
               onChange={(e) => e.target.value && setBulan(e.target.value)}
-              className="min-h-[44px] rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2 text-sm text-slate-100 outline-none transition-all duration-200 hover:border-white/20 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+              className="min-h-[44px] flex-1 sm:flex-initial rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2 text-base text-slate-100 outline-none transition-all duration-200 hover:border-white/20 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 sm:text-sm"
             />
-            <Link href="/transaksi">
+            <Link href="/transaksi" className="shrink-0">
               <Tombol><IPlus size={18} /> Catat</Tombol>
             </Link>
-          </>
+          </div>
         }
       />
 
       {kosong ? (
-        <Card className="mb-6 border-emerald-500/30 bg-gradient-to-br from-emerald-950/40 via-[#192134] to-teal-950/30 p-6" indeks={0}>
-          <h2 className="font-display text-lg font-bold text-white">Selamat datang di Artas</h2>
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-300">
+        <Card className="mb-4 sm:mb-6 border-emerald-500/30 bg-gradient-to-br from-emerald-950/40 via-[#192134] to-teal-950/30 p-5 sm:p-6" indeks={0}>
+          <h2 className="font-display text-base sm:text-lg font-bold text-white">Selamat datang di Artas</h2>
+          <p className="mt-1.5 max-w-2xl text-xs sm:text-sm leading-relaxed text-slate-300">
             Semua data tersimpan secara lokal dan privat di peramban ini tanpa server. Mulai catat transaksi pertamamu
             atau impor file cadangan JSON bila sebelumnya pernah mencatat.
           </p>
-          <div className="mt-4 flex flex-wrap gap-2.5">
+          <div className="mt-3.5 flex flex-wrap gap-2 sm:gap-2.5">
             <Link href="/transaksi"><Tombol><IPlus size={18} /> Catat transaksi pertama</Tombol></Link>
             <Link href="/pengaturan"><Tombol varian="kedua">Impor cadangan <IChevron size={16} /></Tombol></Link>
           </div>
@@ -96,31 +96,31 @@ export default function Dasbor() {
       ) : null}
 
       {perluBackup ? (
-        <div className="anim-item mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3.5 text-sm backdrop-blur-xl" style={{ ["--i" as string]: 0 }}>
+        <div className="anim-item mb-4 sm:mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs sm:text-sm backdrop-blur-xl" style={{ ["--i" as string]: 0 }}>
           <p className="font-medium text-amber-200">Kamu sudah memiliki {fund.transactions.length} transaksi. Unduh cadangan JSON agar datamu tetap aman.</p>
           <Tombol kecil varian="kedua" onClick={() => exportJSON()}><IDownload size={16} /> Unduh cadangan</Tombol>
         </div>
       ) : null}
 
-      <div className="grid gap-3.5 sm:grid-cols-3">
-        <Card indeks={1} className="relative overflow-hidden">
-          <div className="absolute right-0 top-0 h-24 w-24 rounded-bl-full bg-blue-500/5 pointer-events-none" />
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Total saldo semua akun</p>
-          <p className="tnum mt-1.5 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">{formatRp(fund.totalSaldo)}</p>
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 sm:grid-cols-3">
+        <Card indeks={1} className="col-span-2 sm:col-span-1 relative overflow-hidden bg-gradient-to-br from-[#192134] via-[#1a253c] to-[#12233b] border-white/10">
+          <div className="absolute right-0 top-0 h-28 w-28 rounded-bl-full bg-blue-500/10 pointer-events-none blur-lg" />
+          <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Total saldo semua akun</p>
+          <p className="tnum mt-1 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">{formatRp(fund.totalSaldo)}</p>
           <p className="mt-1 text-xs text-slate-400">{fund.accounts.length} akun terdaftar</p>
         </Card>
-        <Card indeks={2} className="relative overflow-hidden">
-          <div className="absolute right-0 top-0 h-24 w-24 rounded-bl-full bg-emerald-500/5 pointer-events-none" />
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Pemasukan bulan ini</p>
-          <p className="tnum mt-1.5 font-display text-2xl font-bold tracking-tight text-emerald-400 sm:text-3xl">{formatRp(ringkas.masuk)}</p>
-          <p className="tnum mt-1 text-xs text-slate-400">Selisih arus kas: <span className={ringkas.selisih >= 0 ? "text-emerald-300 font-semibold" : "text-rose-400 font-semibold"}>{formatRp(ringkas.selisih)}</span></p>
+        <Card indeks={2} className="col-span-1 relative overflow-hidden">
+          <div className="absolute right-0 top-0 h-20 w-20 rounded-bl-full bg-emerald-500/5 pointer-events-none" />
+          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Pemasukan bulan ini</p>
+          <p className="tnum mt-1 font-display text-base sm:text-2xl lg:text-3xl font-bold tracking-tight text-emerald-400 truncate">{formatRp(ringkas.masuk)}</p>
+          <p className="tnum mt-1 text-[11px] sm:text-xs text-slate-400 truncate">Selisih: <span className={ringkas.selisih >= 0 ? "text-emerald-300 font-semibold" : "text-rose-400 font-semibold"}>{formatRp(ringkas.selisih)}</span></p>
         </Card>
-        <Card indeks={3} className="relative overflow-hidden">
-          <div className="absolute right-0 top-0 h-24 w-24 rounded-bl-full bg-rose-500/5 pointer-events-none" />
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Pengeluaran bulan ini</p>
-          <p className="tnum mt-1.5 font-display text-2xl font-bold tracking-tight text-rose-400 sm:text-3xl">{formatRp(ringkas.keluar)}</p>
-          <p className="mt-1 text-xs text-slate-400">
-            {ringkas.masuk > 0 ? `${Math.round((ringkas.keluar / ringkas.masuk) * 100)}% dari pemasukan` : "—"}
+        <Card indeks={3} className="col-span-1 relative overflow-hidden">
+          <div className="absolute right-0 top-0 h-20 w-20 rounded-bl-full bg-rose-500/5 pointer-events-none" />
+          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Pengeluaran bulan ini</p>
+          <p className="tnum mt-1 font-display text-base sm:text-2xl lg:text-3xl font-bold tracking-tight text-rose-400 truncate">{formatRp(ringkas.keluar)}</p>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-400 truncate">
+            {ringkas.masuk > 0 ? `${Math.round((ringkas.keluar / ringkas.masuk) * 100)}% dari masuk` : "—"}
           </p>
         </Card>
       </div>
