@@ -266,7 +266,7 @@ export function useFund() {
   async function hapusTransaksi(id: string) {
     await db.transactions.delete(id);
     beriTahuBerubah();
-    void deleteTransactionFromCloud(id);
+    await deleteTransactionFromCloud(id);
   }
 
   /** Transfer = pasangan pengeluaran + pemasukan agar saldo kedua akun benar. */
@@ -319,7 +319,7 @@ export function useFund() {
     if (dipakai) throw new Error("Akun masih dipakai transaksi, tidak bisa dihapus.");
     await db.accounts.delete(id);
     beriTahuBerubah();
-    void deleteAccountFromCloud(id);
+    await deleteAccountFromCloud(id);
   }
 
   async function tambahKategori(d: Omit<Kategori, "id">) {
@@ -335,7 +335,7 @@ export function useFund() {
     if (dipakai) throw new Error("Kategori masih dipakai, tidak bisa dihapus.");
     await db.categories.delete(id);
     beriTahuBerubah();
-    void deleteCategoryFromCloud(id);
+    await deleteCategoryFromCloud(id);
   }
 
   async function simpanAnggaran(kategoriId: string, bulan: string, batas: number) {
@@ -353,7 +353,7 @@ export function useFund() {
   async function hapusAnggaran(id: string) {
     await db.budgets.delete(id);
     beriTahuBerubah();
-    void deleteBudgetFromCloud(id);
+    await deleteBudgetFromCloud(id);
   }
 
   async function tambahTarget(d: Omit<Target, "id">) {
@@ -371,7 +371,7 @@ export function useFund() {
   async function hapusTarget(id: string) {
     await db.goals.delete(id);
     beriTahuBerubah();
-    void deleteGoalFromCloud(id);
+    await deleteGoalFromCloud(id);
   }
   async function nabungTarget(id: string, jumlah: number) {
     const g = await db.goals.get(id);

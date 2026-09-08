@@ -21,14 +21,21 @@ async function getUserId(): Promise<string | null> {
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    return session?.user?.id ?? null;
+    if (session?.user?.id) return session.user.id;
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    return user?.id ?? null;
   } catch {
     return null;
   }
 }
 
+// Global active channel reference
+let activeChannel: RealtimeChannel | null = null;
+
 // =======================================================
-// PUSH TUNGGAL (Background Auto-Push saat aksi CRUD lokal)
+// PUSH & DELETE TUNGGAL (Background Auto-Sync saat aksi CRUD lokal)
 // =======================================================
 
 export async function pushTransaction(t: Transaksi): Promise<void> {
@@ -37,7 +44,17 @@ export async function pushTransaction(t: Transaksi): Promise<void> {
   if (!userId) return;
 
   try {
-    await supabase.from("transactions").upsert({
+    // 1. Kirim pesan broadcast instan ke tab / perangkat lain yang sedang terbuka
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "upsert_transaction",
+        payload: { transaction: t, userId },
+      });
+    }
+
+    // 2. Simpan ke database Supabase
+    const { error } = await supabase.from("transactions").upsert({
       id: t.id,
       user_id: userId,
       tanggal: t.tanggal,
@@ -48,6 +65,8 @@ export async function pushTransaction(t: Transaksi): Promise<void> {
       catatan: t.catatan || "",
       created_at: new Date(t.createdAt || Date.now()).toISOString(),
     });
+
+    if (error) console.warn("Gagal auto-sync transaksi ke cloud:", error.message);
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal auto-sync transaksi ke cloud:", err);
@@ -60,6 +79,14 @@ export async function pushTransactionsBulk(txs: Transaksi[]): Promise<void> {
   if (!userId) return;
 
   try {
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "bulk_upsert_transactions",
+        payload: { transactions: txs, userId },
+      });
+    }
+
     const rows = txs.map((t) => ({
       id: t.id,
       user_id: userId,
@@ -71,7 +98,9 @@ export async function pushTransactionsBulk(txs: Transaksi[]): Promise<void> {
       catatan: t.catatan || "",
       created_at: new Date(t.createdAt || Date.now()).toISOString(),
     }));
-    await supabase.from("transactions").upsert(rows);
+
+    const { error } = await supabase.from("transactions").upsert(rows);
+    if (error) console.warn("Gagal auto-sync bulk transaksi ke cloud:", error.message);
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal auto-sync bulk transaksi ke cloud:", err);
@@ -84,7 +113,25 @@ export async function deleteTransactionFromCloud(id: string): Promise<void> {
   if (!userId) return;
 
   try {
-    await supabase.from("transactions").delete().eq("id", id);
+    // 1. Broadcast penghapusan instan ke tab / perangkat lain yang aktif
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "delete_transaction",
+        payload: { id, userId },
+      });
+    }
+
+    // 2. Hapus permanen di Supabase database
+    const { error } = await supabase
+      .from("transactions")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId);
+
+    if (error) {
+      console.warn("Gagal hapus transaksi di cloud:", error.message);
+    }
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal hapus transaksi di cloud:", err);
@@ -97,13 +144,22 @@ export async function pushAccount(a: Akun): Promise<void> {
   if (!userId) return;
 
   try {
-    await supabase.from("accounts").upsert({
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "upsert_account",
+        payload: { account: a, userId },
+      });
+    }
+
+    const { error } = await supabase.from("accounts").upsert({
       id: a.id,
       user_id: userId,
       name: a.name,
       type: a.type,
       saldo_awal: a.saldoAwal,
     });
+    if (error) console.warn("Gagal auto-sync akun ke cloud:", error.message);
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal auto-sync akun ke cloud:", err);
@@ -116,7 +172,21 @@ export async function deleteAccountFromCloud(id: string): Promise<void> {
   if (!userId) return;
 
   try {
-    await supabase.from("accounts").delete().eq("id", id);
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "delete_account",
+        payload: { id, userId },
+      });
+    }
+
+    const { error } = await supabase
+      .from("accounts")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId);
+
+    if (error) console.warn("Gagal hapus akun di cloud:", error.message);
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal hapus akun di cloud:", err);
@@ -129,7 +199,15 @@ export async function pushCategory(k: Kategori): Promise<void> {
   if (!userId) return;
 
   try {
-    await supabase.from("categories").upsert({
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "upsert_category",
+        payload: { category: k, userId },
+      });
+    }
+
+    const { error } = await supabase.from("categories").upsert({
       id: k.id,
       user_id: userId,
       name: k.name,
@@ -137,6 +215,7 @@ export async function pushCategory(k: Kategori): Promise<void> {
       icon: k.icon,
       color: k.color,
     });
+    if (error) console.warn("Gagal auto-sync kategori ke cloud:", error.message);
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal auto-sync kategori ke cloud:", err);
@@ -149,7 +228,21 @@ export async function deleteCategoryFromCloud(id: string): Promise<void> {
   if (!userId) return;
 
   try {
-    await supabase.from("categories").delete().eq("id", id);
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "delete_category",
+        payload: { id, userId },
+      });
+    }
+
+    const { error } = await supabase
+      .from("categories")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId);
+
+    if (error) console.warn("Gagal hapus kategori di cloud:", error.message);
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal hapus kategori di cloud:", err);
@@ -162,13 +255,22 @@ export async function pushBudget(b: Anggaran): Promise<void> {
   if (!userId) return;
 
   try {
-    await supabase.from("budgets").upsert({
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "upsert_budget",
+        payload: { budget: b, userId },
+      });
+    }
+
+    const { error } = await supabase.from("budgets").upsert({
       id: b.id,
       user_id: userId,
       kategori_id: b.kategoriId,
       bulan: b.bulan,
       batas: b.batas,
     });
+    if (error) console.warn("Gagal auto-sync anggaran ke cloud:", error.message);
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal auto-sync anggaran ke cloud:", err);
@@ -181,7 +283,21 @@ export async function deleteBudgetFromCloud(id: string): Promise<void> {
   if (!userId) return;
 
   try {
-    await supabase.from("budgets").delete().eq("id", id);
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "delete_budget",
+        payload: { id, userId },
+      });
+    }
+
+    const { error } = await supabase
+      .from("budgets")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId);
+
+    if (error) console.warn("Gagal hapus anggaran di cloud:", error.message);
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal hapus anggaran di cloud:", err);
@@ -194,7 +310,15 @@ export async function pushGoal(g: Target): Promise<void> {
   if (!userId) return;
 
   try {
-    await supabase.from("goals").upsert({
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "upsert_goal",
+        payload: { goal: g, userId },
+      });
+    }
+
+    const { error } = await supabase.from("goals").upsert({
       id: g.id,
       user_id: userId,
       nama: g.nama,
@@ -203,6 +327,7 @@ export async function pushGoal(g: Target): Promise<void> {
       tenggat: g.tenggat || null,
       catatan: g.catatan || null,
     });
+    if (error) console.warn("Gagal auto-sync target ke cloud:", error.message);
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal auto-sync target ke cloud:", err);
@@ -215,7 +340,21 @@ export async function deleteGoalFromCloud(id: string): Promise<void> {
   if (!userId) return;
 
   try {
-    await supabase.from("goals").delete().eq("id", id);
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "delete_goal",
+        payload: { id, userId },
+      });
+    }
+
+    const { error } = await supabase
+      .from("goals")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId);
+
+    if (error) console.warn("Gagal hapus target di cloud:", error.message);
     setLastSyncTime();
   } catch (err) {
     console.warn("Gagal hapus target di cloud:", err);
@@ -228,6 +367,14 @@ export async function clearAllCloudData(): Promise<void> {
   if (!userId) return;
 
   try {
+    if (activeChannel) {
+      void activeChannel.send({
+        type: "broadcast",
+        event: "clear_all_data",
+        payload: { userId },
+      });
+    }
+
     await Promise.all([
       supabase.from("transactions").delete().eq("user_id", userId),
       supabase.from("budgets").delete().eq("user_id", userId),
@@ -244,8 +391,6 @@ export async function clearAllCloudData(): Promise<void> {
 // REALTIME SUBSCRIPTION (Sinkronisasi live antar perangkat)
 // =======================================================
 
-let activeChannel: RealtimeChannel | null = null;
-
 export function setupRealtimeSync(): () => void {
   const client = supabase;
   if (!client) return () => {};
@@ -255,8 +400,87 @@ export function setupRealtimeSync(): () => void {
     activeChannel = null;
   }
 
-  const channel = client
-    .channel("artas-realtime-all")
+  const channel = client.channel("artas-realtime-all");
+
+  // A. Realtime Broadcast Listener (Instan via WebSocket antar-perangkat)
+  channel
+    .on("broadcast", { event: "delete_transaction" }, async ({ payload }) => {
+      if (payload?.id) {
+        await db.transactions.delete(payload.id);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "upsert_transaction" }, async ({ payload }) => {
+      if (payload?.transaction) {
+        await db.transactions.put(payload.transaction);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "bulk_upsert_transactions" }, async ({ payload }) => {
+      if (Array.isArray(payload?.transactions)) {
+        await db.transactions.bulkPut(payload.transactions);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "delete_account" }, async ({ payload }) => {
+      if (payload?.id) {
+        await db.accounts.delete(payload.id);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "upsert_account" }, async ({ payload }) => {
+      if (payload?.account) {
+        await db.accounts.put(payload.account);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "delete_category" }, async ({ payload }) => {
+      if (payload?.id) {
+        await db.categories.delete(payload.id);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "upsert_category" }, async ({ payload }) => {
+      if (payload?.category) {
+        await db.categories.put(payload.category);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "delete_budget" }, async ({ payload }) => {
+      if (payload?.id) {
+        await db.budgets.delete(payload.id);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "upsert_budget" }, async ({ payload }) => {
+      if (payload?.budget) {
+        await db.budgets.put(payload.budget);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "delete_goal" }, async ({ payload }) => {
+      if (payload?.id) {
+        await db.goals.delete(payload.id);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "upsert_goal" }, async ({ payload }) => {
+      if (payload?.goal) {
+        await db.goals.put(payload.goal);
+        beriTahuBerubah();
+      }
+    })
+    .on("broadcast", { event: "clear_all_data" }, async () => {
+      await Promise.all([
+        db.transactions.clear(),
+        db.budgets.clear(),
+        db.goals.clear(),
+      ]);
+      beriTahuBerubah();
+    });
+
+  // B. PostgreSQL Replication Listener (Backup jika perangkat lain baru online)
+  channel
     .on(
       "postgres_changes",
       { event: "*", schema: "public", table: "transactions" },
@@ -288,9 +512,9 @@ export function setupRealtimeSync(): () => void {
               beriTahuBerubah();
             }
           } else if (payload.eventType === "DELETE") {
-            const oldRow = payload.old as { id?: string } | null;
-            if (oldRow?.id) {
-              await db.transactions.delete(oldRow.id);
+            const id = (payload.old as { id?: string } | null)?.id;
+            if (id) {
+              await db.transactions.delete(id);
               beriTahuBerubah();
             }
           }
@@ -321,9 +545,9 @@ export function setupRealtimeSync(): () => void {
               beriTahuBerubah();
             }
           } else if (payload.eventType === "DELETE") {
-            const oldRow = payload.old as { id?: string } | null;
-            if (oldRow?.id) {
-              await db.accounts.delete(oldRow.id);
+            const id = (payload.old as { id?: string } | null)?.id;
+            if (id) {
+              await db.accounts.delete(id);
               beriTahuBerubah();
             }
           }
@@ -356,9 +580,9 @@ export function setupRealtimeSync(): () => void {
               beriTahuBerubah();
             }
           } else if (payload.eventType === "DELETE") {
-            const oldRow = payload.old as { id?: string } | null;
-            if (oldRow?.id) {
-              await db.categories.delete(oldRow.id);
+            const id = (payload.old as { id?: string } | null)?.id;
+            if (id) {
+              await db.categories.delete(id);
               beriTahuBerubah();
             }
           }
@@ -389,9 +613,9 @@ export function setupRealtimeSync(): () => void {
               beriTahuBerubah();
             }
           } else if (payload.eventType === "DELETE") {
-            const oldRow = payload.old as { id?: string } | null;
-            if (oldRow?.id) {
-              await db.budgets.delete(oldRow.id);
+            const id = (payload.old as { id?: string } | null)?.id;
+            if (id) {
+              await db.budgets.delete(id);
               beriTahuBerubah();
             }
           }
@@ -426,9 +650,9 @@ export function setupRealtimeSync(): () => void {
               beriTahuBerubah();
             }
           } else if (payload.eventType === "DELETE") {
-            const oldRow = payload.old as { id?: string } | null;
-            if (oldRow?.id) {
-              await db.goals.delete(oldRow.id);
+            const id = (payload.old as { id?: string } | null)?.id;
+            if (id) {
+              await db.goals.delete(id);
               beriTahuBerubah();
             }
           }
@@ -450,7 +674,7 @@ export function setupRealtimeSync(): () => void {
 }
 
 // =======================================================
-// SINKRONISASI LENGKAP (Bulk Upload & Download)
+// SINKRONISASI LENGKAP (Bulk Upload & Download / Reconcile)
 // =======================================================
 
 /** Unggah seluruh data lokal saat ini ke cloud Supabase */
@@ -556,7 +780,7 @@ export async function uploadLocalToSupabase(): Promise<{ success: boolean; messa
   }
 }
 
-/** Unduh seluruh data cloud Supabase ke database lokal (IndexedDB) */
+/** Unduh seluruh data cloud Supabase dan rekonsiliasi dengan database lokal (IndexedDB) */
 export async function downloadSupabaseToLocal(): Promise<{ success: boolean; message: string }> {
   if (!supabase) return { success: false, message: "Supabase belum dikonfigurasi (.env.local)." };
 
@@ -622,13 +846,50 @@ export async function downloadSupabaseToLocal(): Promise<{ success: boolean; mes
       catatan: g.catatan || undefined,
     }));
 
-    // Simpan ke IndexedDB lokal
+    // Simpan ke IndexedDB lokal dan hapus data lokal yang telah dihapus di cloud
     await db.transaction("rw", [db.accounts, db.categories, db.transactions, db.budgets, db.goals], async () => {
-      if (cloudAccounts.length > 0) await db.accounts.bulkPut(cloudAccounts);
-      if (cloudCategories.length > 0) await db.categories.bulkPut(cloudCategories);
-      if (cloudTransactions.length > 0) await db.transactions.bulkPut(cloudTransactions);
-      if (cloudBudgets.length > 0) await db.budgets.bulkPut(cloudBudgets);
-      if (cloudGoals.length > 0) await db.goals.bulkPut(cloudGoals);
+      // 1. Transaksi: Hapus transaksi lokal yang sudah tidak ada di cloud
+      const cloudTrxIds = new Set(cloudTransactions.map((t) => t.id));
+      const localTrxs = await db.transactions.toArray();
+      const trxsToDelete = localTrxs.filter((t) => !cloudTrxIds.has(t.id)).map((t) => t.id);
+      if (trxsToDelete.length > 0) {
+        await db.transactions.bulkDelete(trxsToDelete);
+      }
+      if (cloudTransactions.length > 0) {
+        await db.transactions.bulkPut(cloudTransactions);
+      }
+
+      // 2. Akun: Simpan akun cloud
+      if (cloudAccounts.length > 0) {
+        await db.accounts.bulkPut(cloudAccounts);
+      }
+
+      // 3. Kategori: Simpan kategori cloud
+      if (cloudCategories.length > 0) {
+        await db.categories.bulkPut(cloudCategories);
+      }
+
+      // 4. Anggaran: Hapus anggaran lokal yang sudah tidak ada di cloud
+      const cloudBdgIds = new Set(cloudBudgets.map((b) => b.id));
+      const localBdgs = await db.budgets.toArray();
+      const bdgsToDelete = localBdgs.filter((b) => !cloudBdgIds.has(b.id)).map((b) => b.id);
+      if (bdgsToDelete.length > 0) {
+        await db.budgets.bulkDelete(bdgsToDelete);
+      }
+      if (cloudBudgets.length > 0) {
+        await db.budgets.bulkPut(cloudBudgets);
+      }
+
+      // 5. Target: Hapus target lokal yang sudah tidak ada di cloud
+      const cloudGolIds = new Set(cloudGoals.map((g) => g.id));
+      const localGols = await db.goals.toArray();
+      const golsToDelete = localGols.filter((g) => !cloudGolIds.has(g.id)).map((g) => g.id);
+      if (golsToDelete.length > 0) {
+        await db.goals.bulkDelete(golsToDelete);
+      }
+      if (cloudGoals.length > 0) {
+        await db.goals.bulkPut(cloudGoals);
+      }
     });
 
     beriTahuBerubah();
@@ -663,15 +924,11 @@ export async function syncOnLogin(): Promise<void> {
     const localTrxCount = await db.transactions.count();
 
     if ((count === 0 || count === null) && localTrxCount > 0) {
-      // Cloud masih kosong tapi lokal sudah ada transaksi -> otomatis unggah data lokal ke cloud
+      // Cloud masih kosong tapi lokal sudah ada transaksi -> otomatis unggah data lokal ke cloud untuk pertama kali
       await uploadLocalToSupabase();
     } else {
-      // Unduh data terbaru dari cloud ke lokal
+      // Unduh data terbaru dari cloud ke lokal dan sinkronkan penghapusan
       await downloadSupabaseToLocal();
-      // Kemudian jika ada data lokal offline yang belum sempat terunggah, unggah
-      if (localTrxCount > 0) {
-        await uploadLocalToSupabase();
-      }
     }
   } catch (err) {
     console.warn("syncOnLogin gagal:", err);
