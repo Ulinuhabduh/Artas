@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Nav from "@/components/Nav";
+import RealtimeSync from "@/components/RealtimeSync";
 
 export const metadata: Metadata = {
   title: "Artas — Keuangan Personal Lokal",
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="id" className="dark">
       <body className="min-h-screen bg-[#0f172a] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+        <RealtimeSync />
         {/* Ambient luminous glow background for Glassmorphism depth */}
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
           <div className="absolute -left-20 -top-20 h-96 w-96 rounded-full bg-emerald-600/15 blur-[120px]" />

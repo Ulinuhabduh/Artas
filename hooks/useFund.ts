@@ -3,6 +3,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { beriTahuBerubah, db, uid } from "@/lib/db";
 import { AKUN_BAWAAN, KATEGORI_BAWAAN } from "@/lib/seed";
+import {
+  clearAllCloudData,
+  deleteAccountFromCloud,
+  deleteBudgetFromCloud,
+  deleteCategoryFromCloud,
+  deleteGoalFromCloud,
+  deleteTransactionFromCloud,
+  pushAccount,
+  pushBudget,
+  pushCategory,
+  pushGoal,
+  pushTransaction,
+  pushTransactionsBulk,
+} from "@/lib/sync";
 import type {
   Akun,
   Anggaran,
@@ -231,23 +245,28 @@ export function useFund() {
   async function tambahTransaksi(
     d: Omit<Transaksi, "id" | "createdAt">
   ): Promise<void> {
-    await db.transactions.add({ ...d, id: uid("trx-"), createdAt: Date.now() });
+    const item: Transaksi = { ...d, id: uid("trx-"), createdAt: Date.now() };
+    await db.transactions.add(item);
     beriTahuBerubah();
+    void pushTransaction(item);
   }
 
   async function ubahTransaksi(id: string, d: Omit<Transaksi, "id" | "createdAt">) {
     const lama = await db.transactions.get(id);
-    await db.transactions.put({
+    const item: Transaksi = {
       ...d,
       id,
       createdAt: lama?.createdAt ?? Date.now(),
-    });
+    };
+    await db.transactions.put(item);
     beriTahuBerubah();
+    void pushTransaction(item);
   }
 
   async function hapusTransaksi(id: string) {
     await db.transactions.delete(id);
     beriTahuBerubah();
+    void deleteTransactionFromCloud(id);
   }
 
   /** Transfer = pasangan pengeluaran + pemasukan agar saldo kedua akun benar. */
@@ -261,7 +280,7 @@ export function useFund() {
     const now = Date.now();
     const ket = catatan || "Transfer antar akun";
     // pastikan kategori "Lainnya" tersedia untuk pasangan transfer
-    await db.transactions.bulkAdd([
+    const items: Transaksi[] = [
       {
         id: uid("trx-"),
         tanggal,
@@ -282,25 +301,32 @@ export function useFund() {
         catatan: `${ket} → masuk`,
         createdAt: now + 1,
       },
-    ]);
+    ];
+    await db.transactions.bulkAdd(items);
     beriTahuBerubah();
+    void pushTransactionsBulk(items);
   }
 
   // ---- Aksi master ----
   async function tambahAkun(d: Omit<Akun, "id">) {
-    await db.accounts.add({ ...d, id: uid("akn-") });
+    const item: Akun = { ...d, id: uid("akn-") };
+    await db.accounts.add(item);
     beriTahuBerubah();
+    void pushAccount(item);
   }
   async function hapusAkun(id: string) {
     const dipakai = state.transactions.some((t) => t.akunId === id);
     if (dipakai) throw new Error("Akun masih dipakai transaksi, tidak bisa dihapus.");
     await db.accounts.delete(id);
     beriTahuBerubah();
+    void deleteAccountFromCloud(id);
   }
 
   async function tambahKategori(d: Omit<Kategori, "id">) {
-    await db.categories.add({ ...d, id: uid("kat-") });
+    const item: Kategori = { ...d, id: uid("kat-") };
+    await db.categories.add(item);
     beriTahuBerubah();
+    void pushCategory(item);
   }
   async function hapusKategori(id: string) {
     const dipakai =
@@ -309,38 +335,51 @@ export function useFund() {
     if (dipakai) throw new Error("Kategori masih dipakai, tidak bisa dihapus.");
     await db.categories.delete(id);
     beriTahuBerubah();
+    void deleteCategoryFromCloud(id);
   }
 
   async function simpanAnggaran(kategoriId: string, bulan: string, batas: number) {
     const ada = state.budgets.find(
       (b) => b.kategoriId === kategoriId && b.bulan === bulan
     );
-    if (ada) await db.budgets.put({ ...ada, batas });
-    else await db.budgets.add({ id: uid("ang-"), kategoriId, bulan, batas });
+    const item: Anggaran = ada
+      ? { ...ada, batas }
+      : { id: uid("ang-"), kategoriId, bulan, batas };
+    if (ada) await db.budgets.put(item);
+    else await db.budgets.add(item);
     beriTahuBerubah();
+    void pushBudget(item);
   }
   async function hapusAnggaran(id: string) {
     await db.budgets.delete(id);
     beriTahuBerubah();
+    void deleteBudgetFromCloud(id);
   }
 
   async function tambahTarget(d: Omit<Target, "id">) {
-    await db.goals.add({ ...d, id: uid("tgt-") });
+    const item: Target = { ...d, id: uid("tgt-") };
+    await db.goals.add(item);
     beriTahuBerubah();
+    void pushGoal(item);
   }
   async function ubahTarget(id: string, d: Omit<Target, "id">) {
-    await db.goals.put({ ...d, id });
+    const item: Target = { ...d, id };
+    await db.goals.put(item);
     beriTahuBerubah();
+    void pushGoal(item);
   }
   async function hapusTarget(id: string) {
     await db.goals.delete(id);
     beriTahuBerubah();
+    void deleteGoalFromCloud(id);
   }
   async function nabungTarget(id: string, jumlah: number) {
     const g = await db.goals.get(id);
     if (!g) return;
-    await db.goals.put({ ...g, terkumpul: Math.max(0, g.terkumpul + jumlah) });
+    const item: Target = { ...g, terkumpul: Math.max(0, g.terkumpul + jumlah) };
+    await db.goals.put(item);
     beriTahuBerubah();
+    void pushGoal(item);
   }
 
   async function hapusSemua() {
@@ -363,6 +402,7 @@ export function useFund() {
         await db.categories.bulkPut(KATEGORI_BAWAAN);
       }
     );
+    void clearAllCloudData();
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem(CACHE_KEY);

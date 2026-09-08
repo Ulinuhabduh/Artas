@@ -96,3 +96,52 @@ create index if not exists idx_transactions_user_date on public.transactions (us
 create index if not exists idx_budgets_user_month on public.budgets (user_id, bulan);
 create index if not exists idx_categories_user on public.categories (user_id);
 create index if not exists idx_accounts_user on public.accounts (user_id);
+
+-- =======================================================
+-- REALTIME SUBSCRIPTION
+-- Mengaktifkan sinkronisasi otomatis langsung (live) antar perangkat
+-- =======================================================
+alter table public.accounts replica identity full;
+alter table public.categories replica identity full;
+alter table public.transactions replica identity full;
+alter table public.budgets replica identity full;
+alter table public.goals replica identity full;
+
+-- Tambahkan tabel ke publikasi realtime Supabase
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables 
+    where pubname = 'supabase_realtime' and tablename = 'accounts'
+  ) then
+    alter publication supabase_realtime add table public.accounts;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables 
+    where pubname = 'supabase_realtime' and tablename = 'categories'
+  ) then
+    alter publication supabase_realtime add table public.categories;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables 
+    where pubname = 'supabase_realtime' and tablename = 'transactions'
+  ) then
+    alter publication supabase_realtime add table public.transactions;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables 
+    where pubname = 'supabase_realtime' and tablename = 'budgets'
+  ) then
+    alter publication supabase_realtime add table public.budgets;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables 
+    where pubname = 'supabase_realtime' and tablename = 'goals'
+  ) then
+    alter publication supabase_realtime add table public.goals;
+  end if;
+end $$;

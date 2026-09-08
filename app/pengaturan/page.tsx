@@ -473,7 +473,7 @@ function KartuCloudSync() {
               <div>
                 <p className="text-xs font-bold text-white">{auth.user.email}</p>
                 <p className="text-[11px] text-slate-400">
-                  Terakhir sinkron: <span className="font-medium text-slate-300">{lastSync ? formatWaktu(lastSync) : "Belum pernah"}</span>
+                  Terakhir sinkron: <span className="font-medium text-slate-300">{lastSync ? formatWaktu(lastSync) : "Baru saja"}</span>
                 </p>
               </div>
             </div>
@@ -482,16 +482,26 @@ function KartuCloudSync() {
             </Tombol>
           </div>
 
+          <div className="mt-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+            <div className="flex items-center gap-2 font-bold text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+              Sinkronisasi Otomatis & Real-Time Aktif
+            </div>
+            <p className="mt-1 text-[11px] text-emerald-200/90 leading-relaxed">
+              Setiap kali Anda menambah, mengubah, atau menghapus data, perubahan akan <b>langsung tersimpan di cloud</b> dan <b>otomatis muncul di semua HP / laptop</b> yang masuk dengan email ini tanpa perlu memencet tombol apa pun.
+            </p>
+          </div>
+
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <Tombol penuh onClick={handleUpload} disabled={loading}>
-              <IUpload size={16} /> {loading ? "Mengunggah…" : "Unggah Data Lokal ke Cloud"}
+              <IUpload size={16} /> {loading ? "Mengunggah…" : "Paksa Unggah ke Cloud"}
             </Tombol>
             <Tombol penuh varian="kedua" onClick={handleDownload} disabled={loading}>
-              <IDownload size={16} /> {loading ? "Mengunduh…" : "Unduh Data dari Cloud"}
+              <IDownload size={16} /> {loading ? "Mengunduh…" : "Paksa Unduh dari Cloud"}
             </Tombol>
           </div>
           <p className="mt-2 text-[11px] text-slate-400 text-center">
-            Perangkat ini tetap bisa digunakan secara offline kapan pun.
+            Aplikasi tetap bisa digunakan secara offline kapan pun. Saat online kembali, data akan otomatis tersinkron.
           </p>
         </div>
       )}
