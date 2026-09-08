@@ -62,3 +62,16 @@ export function daftarBulanTerakhir(n: number): string[] {
   }
   return out;
 }
+
+export function formatWaktu(iso: string): string {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}

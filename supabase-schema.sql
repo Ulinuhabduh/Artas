@@ -1,0 +1,98 @@
+-- =======================================================
+-- Skema Database Artas (FUNd) untuk Supabase (PostgreSQL)
+-- Jalankan skrip ini di: Supabase Dashboard -> SQL Editor
+-- =======================================================
+
+-- 1. Tabel Akun & Dompet
+create table if not exists public.accounts (
+  id text primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  name text not null,
+  type text not null check (type in ('cash', 'bank', 'ewallet', 'lainnya', 'other')),
+  saldo_awal bigint not null default 0,
+  created_at timestamptz default now()
+);
+
+-- 2. Tabel Kategori
+create table if not exists public.categories (
+  id text primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  name text not null,
+  type text not null check (type in ('income', 'expense')),
+  icon text not null default 'keluar',
+  color text not null default '#10b981',
+  created_at timestamptz default now()
+);
+
+-- 3. Tabel Transaksi
+create table if not exists public.transactions (
+  id text primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  tanggal date not null,
+  type text not null check (type in ('income', 'expense', 'transfer')),
+  jumlah bigint not null,
+  kategori_id text not null,
+  akun_id text not null,
+  catatan text not null default '',
+  transfer_ke_akun_id text,
+  created_at timestamptz default now()
+);
+
+-- 4. Tabel Anggaran (Budget)
+create table if not exists public.budgets (
+  id text primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  kategori_id text not null,
+  bulan text not null, -- Format YYYY-MM
+  batas bigint not null,
+  created_at timestamptz default now()
+);
+
+-- 5. Tabel Target Tabungan
+create table if not exists public.goals (
+  id text primary key,
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  nama text not null,
+  target bigint not null,
+  terkumpul bigint not null default 0,
+  tenggat date,
+  catatan text,
+  created_at timestamptz default now()
+);
+
+-- =======================================================
+-- ROW LEVEL SECURITY (RLS) - Menjamin Data Pengguna Privat
+-- =======================================================
+alter table public.accounts enable row level security;
+alter table public.categories enable row level security;
+alter table public.transactions enable row level security;
+alter table public.budgets enable row level security;
+alter table public.goals enable row level security;
+
+-- Policies untuk Accounts
+create policy "Akses akun sendiri" on public.accounts
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Policies untuk Categories
+create policy "Akses kategori sendiri" on public.categories
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Policies untuk Transactions
+create policy "Akses transaksi sendiri" on public.transactions
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Policies untuk Budgets
+create policy "Akses anggaran sendiri" on public.budgets
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Policies untuk Goals
+create policy "Akses target sendiri" on public.goals
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- =======================================================
+-- Index untuk Optimasi Performa Query
+-- =======================================================
+create index if not exists idx_transactions_user_date on public.transactions (user_id, tanggal desc);
+create index if not exists idx_budgets_user_month on public.budgets (user_id, bulan);
+create index if not exists idx_categories_user on public.categories (user_id);
+create index if not exists idx_accounts_user on public.accounts (user_id);

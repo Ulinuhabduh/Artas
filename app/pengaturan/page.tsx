@@ -2,11 +2,13 @@
 
 import { useRef, useState } from "react";
 import { useFund } from "@/hooks/useFund";
+import { useAuth } from "@/hooks/useAuth";
+import { uploadLocalToSupabase, downloadSupabaseToLocal, getLastSyncTime } from "@/lib/sync";
 import { Card, Field, Input, JudulHalaman, Kosong, Select, Tombol, TombolIkon } from "@/components/ui";
-import { KatIcon, DAFTAR_IKON_KAT, IDownload, IUpload, ITrash, IPlus, IShield, IDatabase } from "@/components/icons";
+import { KatIcon, DAFTAR_IKON_KAT, IDownload, IUpload, ITrash, IPlus, IShield, IDatabase, ICloud, IUser, ILogOut } from "@/components/icons";
 import { LABEL_AKUN } from "@/lib/types";
 import type { TipeAkun } from "@/lib/types";
-import { formatRp, parseRp } from "@/lib/format";
+import { formatRp, formatWaktu, parseRp } from "@/lib/format";
 import { exportCSVRingkasan, exportCSVTransaksi, exportJSON, importJSONFile, type ModeImpor } from "@/lib/backup";
 import { beriTahuBerubah } from "@/lib/db";
 
@@ -62,7 +64,7 @@ export default function PengaturanPage() {
 
   return (
     <div>
-      <JudulHalaman judul="Data & Pengaturan" sub="Cadangan, pemulihan data, akun, dan kategori lokal" />
+      <JudulHalaman judul="Data & Pengaturan" sub="Database Cloud (Supabase), cadangan, akun, dan kategori" />
 
       {pesan ? (
         <div
@@ -75,8 +77,13 @@ export default function PengaturanPage() {
         </div>
       ) : null}
 
+      {/* Kartu Sinkronisasi Cloud Supabase */}
+      <div className="mb-4">
+        <KartuCloudSync />
+      </div>
+
       <div className="grid gap-3.5 lg:grid-cols-2">
-        <Card indeks={0}>
+        <Card indeks={1}>
           <h3 className="inline-flex items-center gap-2 font-display text-base font-bold text-white">
             <IDownload size={20} className="text-emerald-400" /> Cadangan Data (Unduh File)
           </h3>
@@ -293,3 +300,202 @@ export default function PengaturanPage() {
     </div>
   );
 }
+
+function KartuCloudSync() {
+  const auth = useAuth();
+  const [tabAuth, setTabAuth] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [pesan, setPesan] = useState<{ teks: string; ok: boolean } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [lastSync, setLastSync] = useState<string | null>(() => getLastSyncTime());
+
+  async function handleAuth(e: React.FormEvent) {
+    e.preventDefault();
+    if (!email.trim() || !password.trim()) {
+      setPesan({ teks: "Email dan kata sandi wajib diisi.", ok: false });
+      return;
+    }
+    setPesan(null);
+    setLoading(true);
+    try {
+      if (tabAuth === "login") {
+        await auth.signInWithPassword(email.trim(), password);
+        setPesan({ teks: "Berhasil masuk ke akun Supabase!", ok: true });
+      } else {
+        await auth.signUp(email.trim(), password);
+        setPesan({
+          teks: "Pendaftaran berhasil! Silakan periksa email Anda bila memerlukan konfirmasi.",
+          ok: true,
+        });
+      }
+      setEmail("");
+      setPassword("");
+    } catch (err) {
+      setPesan({
+        teks: err instanceof Error ? err.message : "Gagal autentikasi",
+        ok: false,
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleUpload() {
+    setLoading(true);
+    setPesan(null);
+    const res = await uploadLocalToSupabase();
+    setPesan({ teks: res.message, ok: res.success });
+    if (res.success) setLastSync(getLastSyncTime());
+    setLoading(false);
+  }
+
+  async function handleDownload() {
+    if (!confirm("Unduh data dari Cloud? Data di cloud akan ditambahkan ke database lokal perangkat ini.")) return;
+    setLoading(true);
+    setPesan(null);
+    const res = await downloadSupabaseToLocal();
+    setPesan({ teks: res.message, ok: res.success });
+    if (res.success) setLastSync(getLastSyncTime());
+    setLoading(false);
+  }
+
+  async function handleLogout() {
+    if (!confirm("Keluar dari akun Supabase? Data di perangkat lokal tetap aman.")) return;
+    await auth.signOut();
+    setPesan({ teks: "Berhasil keluar dari akun.", ok: true });
+  }
+
+  return (
+    <Card className="border-emerald-500/30 bg-gradient-to-br from-[#192134] via-[#1a253c] to-emerald-950/20" indeks={0}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+        <h3 className="inline-flex items-center gap-2 font-display text-base font-bold text-white">
+          <ICloud size={20} className="text-emerald-400" /> Database Cloud & Sinkronisasi (Supabase)
+        </h3>
+        {!auth.isConfigured ? (
+          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+            Belum Dikonfigurasi
+          </span>
+        ) : auth.user ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" /> Cloud Aktif
+          </span>
+        ) : (
+          <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-blue-300">
+            Siap • Belum Login
+          </span>
+        )}
+      </div>
+
+      {pesan ? (
+        <div
+          role={pesan.ok ? "status" : "alert"}
+          className={`mt-3 rounded-xl border p-3 text-xs font-semibold backdrop-blur-xl ${
+            pesan.ok
+              ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+              : "border-rose-500/30 bg-rose-500/15 text-rose-300"
+          }`}
+        >
+          {pesan.teks}
+        </div>
+      ) : null}
+
+      {!auth.isConfigured ? (
+        <div className="mt-3 text-xs leading-relaxed text-slate-300">
+          <p className="font-medium text-slate-200">
+            Ingin data tersinkron otomatis antar HP dan Laptop? Hubungkan ke database <b>Supabase</b> gratis:
+          </p>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-slate-400">
+            <li>Buat proyek gratis di <a href="https://supabase.com" target="_blank" rel="noreferrer" className="text-emerald-400 underline font-semibold">supabase.com</a>.</li>
+            <li>Buka <b>SQL Editor</b> di dashboard Supabase, lalu jalankan skrip skema dari file <code className="rounded bg-slate-900 px-1.5 py-0.5 text-emerald-300 font-mono">supabase-schema.sql</code>.</li>
+            <li>Buat file <code className="rounded bg-slate-900 px-1.5 py-0.5 text-emerald-300 font-mono">.env.local</code> di folder proyek dan salin URL serta Anon Key Anda (lihat contoh di <code className="text-slate-300 font-mono">.env.example</code>).</li>
+          </ol>
+          <p className="mt-2 text-[11px] text-slate-400">
+            Setelah disetel, Anda dapat membuat akun login dan data akan tersimpan di cloud PostgreSQL dengan keamanan <i>Row Level Security</i>.
+          </p>
+        </div>
+      ) : !auth.user ? (
+        <div className="mt-3">
+          <p className="text-xs text-slate-300 mb-3">
+            Masuk atau daftar dengan akun Supabase untuk menyinkronkan transaksi keuangan Anda ke Cloud.
+          </p>
+
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-slate-950/70 p-1 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => { setTabAuth("login"); setPesan(null); }}
+              className={`rounded-lg py-2 transition-all cursor-pointer ${tabAuth === "login" ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40" : "text-slate-400 hover:text-white"}`}
+            >
+              Masuk (Login)
+            </button>
+            <button
+              type="button"
+              onClick={() => { setTabAuth("register"); setPesan(null); }}
+              className={`rounded-lg py-2 transition-all cursor-pointer ${tabAuth === "register" ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40" : "text-slate-400 hover:text-white"}`}
+            >
+              Daftar Akun Baru
+            </button>
+          </div>
+
+          <form onSubmit={handleAuth} className="grid gap-2.5" noValidate>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <Field label="Email">
+                <Input
+                  type="email"
+                  placeholder="nama@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Password">
+                <Input
+                  type="password"
+                  placeholder="Minimal 6 karakter"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </Field>
+            </div>
+            <Tombol type="submit" penuh disabled={loading}>
+              {loading ? "Memproses…" : tabAuth === "login" ? "Masuk ke Akun Cloud" : "Daftar Akun Baru"}
+            </Tombol>
+          </form>
+        </div>
+      ) : (
+        <div className="mt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-white/[0.06] bg-slate-900/60 p-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
+                <IUser size={18} />
+              </span>
+              <div>
+                <p className="text-xs font-bold text-white">{auth.user.email}</p>
+                <p className="text-[11px] text-slate-400">
+                  Terakhir sinkron: <span className="font-medium text-slate-300">{lastSync ? formatWaktu(lastSync) : "Belum pernah"}</span>
+                </p>
+              </div>
+            </div>
+            <Tombol kecil varian="bahaya" onClick={handleLogout}>
+              <ILogOut size={15} /> Keluar
+            </Tombol>
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <Tombol penuh onClick={handleUpload} disabled={loading}>
+              <IUpload size={16} /> {loading ? "Mengunggah…" : "Unggah Data Lokal ke Cloud"}
+            </Tombol>
+            <Tombol penuh varian="kedua" onClick={handleDownload} disabled={loading}>
+              <IDownload size={16} /> {loading ? "Mengunduh…" : "Unduh Data dari Cloud"}
+            </Tombol>
+          </div>
+          <p className="mt-2 text-[11px] text-slate-400 text-center">
+            Perangkat ini tetap bisa digunakan secara offline kapan pun.
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+

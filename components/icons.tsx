@@ -121,6 +121,18 @@ export const ISwap = (p: P) => (
 export const IShield = (p: P) => (
   <Svg {...p}><path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></Svg>
 );
+export const ICloud = (p: P) => (
+  <Svg {...p}><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" /></Svg>
+);
+export const IUser = (p: P) => (
+  <Svg {...p}><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 1 0-16 0" /></Svg>
+);
+export const ILogOut = (p: P) => (
+  <Svg {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></Svg>
+);
+export const IRefresh = (p: P) => (
+  <Svg {...p}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 21h5v-5" /></Svg>
+);
 
 /** Kunci ikon kategori -> komponen. Fallback ke IBox bila kunci lama (emoji) terbaca dari backup. */
 const PETA_KAT: Record<string, (p: P) => React.JSX.Element> = {
