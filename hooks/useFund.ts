@@ -455,6 +455,7 @@ export function useFund() {
   async function tambahUtang(
     d: Omit<UtangPiutang, "id" | "createdAt" | "terbayar" | "riwayat" | "status"> & {
       terbayarAwal?: number;
+      /** @deprecated Saldo kini selalu otomatis disesuaikan bila akunId diisi. Disimpan agar kompatibel dengan pemanggil lama. */
       catatKeTransaksi?: boolean;
     }
   ) {
@@ -487,8 +488,12 @@ export function useFund() {
       createdAt: Date.now(),
     };
 
-    // Jika catatKeTransaksi diaktifkan dan ada akunId yang dipilih
-    if (d.catatKeTransaksi && d.akunId) {
+    // Saldo akun LANGSUNG disesuaikan otomatis bila akun dipilih:
+    // - Piutang (kita meminjamkan) -> kas KELUAR (expense), saldo berkurang.
+    // - Utang (kita meminjam) -> kas MASUK (income), saldo bertambah.
+    // Jika ada pembayaran awal, catat juga pelunasannya agar kas akurat
+    // (piutang dibayar -> kas masuk, utang dibayar -> kas keluar).
+    if (d.akunId) {
       await tambahTransaksi({
         tanggal: d.tanggalMulai,
         type: d.tipe === "utang" ? "income" : "expense",
@@ -497,6 +502,16 @@ export function useFund() {
         akunId: d.akunId,
         catatan: `${d.tipe === "utang" ? "Penerimaan pinjaman dari" : "Peminjaman dana ke"} ${d.pihak}`,
       });
+      if (terbayar > 0) {
+        await tambahTransaksi({
+          tanggal: d.tanggalMulai,
+          type: d.tipe === "utang" ? "expense" : "income",
+          jumlah: terbayar,
+          kategoriId: d.tipe === "utang" ? "kat-lain-keluar" : "kat-lain-masuk",
+          akunId: d.akunId,
+          catatan: `Pembayaran awal ${d.tipe} ${d.pihak}`,
+        });
+      }
     }
 
     await db.debts.add(item);
@@ -583,6 +598,89 @@ export function useFund() {
     await db.debts.put(itemUpdated);
     beriTahuBerubah();
     void pushDebt(itemUpdated);
+  }
+
+  /**
+   * Perbaikan untuk piutang/utang LAMA yang dibuat sebelum fitur auto-potong saldo.
+   * Dulu checkbox "Catat ke transaksi" default mati, sehingga tidak ada mutasi kas
+   * dan saldo akun (mis. kartu) tidak berkurang/bertambah.
+   * Fungsi ini membuatkan mutasi kas awal yang hilang, sekali saja (anti-ganda).
+   */
+  async function sesuaikanKasAwalUtang(
+    id: string
+  ): Promise<{ ok: boolean; message: string }> {
+    const d = await db.debts.get(id);
+    if (!d) return { ok: false, message: "Data tidak ditemukan." };
+    if (!d.akunId)
+      return { ok: false, message: "Catatan ini tidak memakai akun khusus." };
+
+    const tipePinjaman: TipeTransaksi = d.tipe === "utang" ? "income" : "expense";
+    const tipeBalik: TipeTransaksi = d.tipe === "utang" ? "expense" : "income";
+
+    const semuaTrx = await db.transactions.where("akunId").equals(d.akunId).toArray();
+
+    const adaPinjaman = semuaTrx.some(
+      (t) =>
+        t.akunId === d.akunId &&
+        t.jumlah === d.totalNominal &&
+        t.type === tipePinjaman &&
+        t.tanggal === d.tanggalMulai
+    );
+
+    const adaBalik =
+      d.terbayar <= 0
+        ? true
+        : semuaTrx.some(
+            (t) =>
+              t.akunId === d.akunId &&
+              t.jumlah === d.terbayar &&
+              t.type === tipeBalik &&
+              t.tanggal === d.tanggalMulai
+          );
+
+    if (adaPinjaman && adaBalik)
+      return { ok: false, message: "Saldo sudah sesuai, tidak perlu penyesuaian." };
+
+    const now = Date.now();
+    const perlu: Transaksi[] = [];
+    if (!adaPinjaman) {
+      perlu.push({
+        id: uid("trx-"),
+        tanggal: d.tanggalMulai,
+        type: tipePinjaman,
+        jumlah: d.totalNominal,
+        kategoriId: d.tipe === "utang" ? "kat-lain-masuk" : "kat-lain-keluar",
+        akunId: d.akunId,
+        catatan: `${d.tipe === "utang" ? "Penerimaan pinjaman dari" : "Peminjaman dana ke"} ${d.pihak} (penyesuaian saldo)`,
+        createdAt: now,
+      });
+    }
+    if (!adaBalik && d.terbayar > 0) {
+      perlu.push({
+        id: uid("trx-"),
+        tanggal: d.tanggalMulai,
+        type: tipeBalik,
+        jumlah: d.terbayar,
+        kategoriId: d.tipe === "utang" ? "kat-lain-keluar" : "kat-lain-masuk",
+        akunId: d.akunId,
+        catatan: `Pembayaran awal ${d.tipe} ${d.pihak} (penyesuaian saldo)`,
+        createdAt: now + 1,
+      });
+    }
+
+    if (perlu.length === 0)
+      return { ok: false, message: "Saldo sudah sesuai." };
+
+    await db.transactions.bulkAdd(perlu);
+    beriTahuBerubah();
+    void pushTransactionsBulk(perlu);
+    return {
+      ok: true,
+      message:
+        d.tipe === "piutang"
+          ? `Saldo akun dikurangi ${perlu.reduce((s, t) => s + (t.type === "expense" ? t.jumlah : -t.jumlah), 0).toLocaleString("id-ID")} agar sesuai piutang.`
+          : `Saldo akun ditambah agar sesuai utang.`,
+    };
   }
 
   async function hapusSemua() {
@@ -679,6 +777,7 @@ export function useFund() {
     ubahUtang,
     hapusUtang,
     bayarCicilanUtang,
+    sesuaikanKasAwalUtang,
     hapusSemua,
   };
 }

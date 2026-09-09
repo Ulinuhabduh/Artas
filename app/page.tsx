@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useFund } from "@/hooks/useFund";
 import { Card, JudulHalaman, Kosong, Progress, Tombol } from "@/components/ui";
-import { KatIcon, IDownload, IPlus, IChevron, IBar, IPie, IWallet, ICard, ISmartphone, IBanknote } from "@/components/icons";
+import { KatIcon, IDownload, IPlus, IChevron, IBar, IPie, IWallet, ICard, ISmartphone, IBanknote, IHandCoins } from "@/components/icons";
 import { GrafikBar, GrafikDonat } from "@/components/Charts";
 import {
   bulanDariTanggal,
@@ -16,6 +16,7 @@ import {
 import { exportJSON } from "@/lib/backup";
 import { usePrivacy } from "@/lib/privacy";
 import { getAccountTheme } from "@/lib/accountUtils";
+import type { UtangPiutang } from "@/lib/types";
 
 const NAMA_BULAN_PENDEK = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
@@ -61,6 +62,33 @@ export default function Dasbor() {
   const perluBackup = fund.transactions.length >= 10;
 
   const kosong = fund.transactions.length === 0;
+
+  const ringkasUtang = useMemo(() => {
+    let sisaPiutang = 0;
+    let sisaUtang = 0;
+    let belumLunas = 0;
+    let lewatTempo = 0;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const aktif: UtangPiutang[] = [];
+    for (const d of fund.debts) {
+      const sisa = Math.max(0, d.totalNominal - d.terbayar);
+      const lunas = d.status === "lunas" || sisa === 0;
+      if (d.tipe === "piutang") sisaPiutang += sisa;
+      else sisaUtang += sisa;
+      if (!lunas) {
+        belumLunas++;
+        if (d.tenggat && d.tenggat < todayStr) lewatTempo++;
+        aktif.push(d);
+      }
+    }
+    aktif.sort((a, b) => {
+      if (!a.tenggat && !b.tenggat) return b.totalNominal - b.terbayar - (a.totalNominal - a.terbayar);
+      if (!a.tenggat) return 1;
+      if (!b.tenggat) return -1;
+      return a.tenggat.localeCompare(b.tenggat);
+    });
+    return { sisaPiutang, sisaUtang, net: sisaPiutang - sisaUtang, belumLunas, lewatTempo, aktif: aktif.slice(0, 4), totalAktif: aktif.length };
+  }, [fund.debts]);
 
   return (
     <div>
@@ -184,6 +212,99 @@ export default function Dasbor() {
             );
           })}
         </div>
+      </div>
+
+      {/* Ringkasan Utang & Piutang di Dasbor */}
+      <div className="mt-4">
+        <div className="mb-2.5 flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <IHandCoins size={18} className="text-amber-400" />
+            <h3 className="font-display text-sm sm:text-base font-bold text-white">Utang & Piutang</h3>
+            {ringkasUtang.lewatTempo > 0 ? (
+              <span className="rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-300">
+                {ringkasUtang.lewatTempo} lewat tempo
+              </span>
+            ) : null}
+          </div>
+          <Link
+            href="/utang"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 hover:underline"
+          >
+            Kelola ({fund.debts.length}) <IChevron size={14} />
+          </Link>
+        </div>
+
+        {fund.debts.length === 0 ? (
+          <Card indeks={3}>
+            <Kosong
+              ikon={<IHandCoins size={32} />}
+              teks="Belum ada catatan utang atau piutang. Saldo akun sudah otomatis terpotong saat memberi piutang."
+              aksi={<Link href="/utang"><Tombol kecil><IPlus size={16} /> Catat utang / piutang</Tombol></Link>}
+            />
+          </Card>
+        ) : (
+          <div className="grid gap-2.5 sm:gap-3.5 lg:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+              <Card indeks={3} className="border-emerald-500/20 bg-emerald-500/[0.06]">
+                <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-emerald-300/80 truncate">Sisa Piutang</p>
+                <p className="tnum mt-1 font-display text-base sm:text-2xl font-bold tracking-tight text-emerald-300 truncate">{formatUang(ringkasUtang.sisaPiutang)}</p>
+                <p className="mt-1 text-[11px] sm:text-xs text-slate-400 truncate">Hak kita • {ringkasUtang.belumLunas} belum lunas</p>
+              </Card>
+              <Card indeks={4} className="border-rose-500/20 bg-rose-500/[0.06]">
+                <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-rose-300/80 truncate">Sisa Utang</p>
+                <p className="tnum mt-1 font-display text-base sm:text-2xl font-bold tracking-tight text-rose-300 truncate">{formatUang(ringkasUtang.sisaUtang)}</p>
+                <p className="tnum mt-1 text-[11px] sm:text-xs text-slate-400 truncate">
+                  Net: <span className={ringkasUtang.net >= 0 ? "text-emerald-300 font-semibold" : "text-rose-300 font-semibold"}>{formatUang(ringkasUtang.net)}</span>
+                </p>
+              </Card>
+            </div>
+            <Card indeks={5}>
+              <div className="mb-2 flex min-h-[28px] items-center justify-between">
+                <h4 className="text-xs sm:text-sm font-bold text-white">Perlu perhatian</h4>
+                <Link href="/utang" className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 hover:underline">
+                  Semua <IChevron size={14} />
+                </Link>
+              </div>
+              {ringkasUtang.aktif.length === 0 ? (
+                <p className="text-xs text-slate-400">Semua utang & piutang sudah lunas. 🎉</p>
+              ) : (
+                <ul className="divide-y divide-white/[0.06]">
+                  {ringkasUtang.aktif.map((d) => {
+                    const sisa = Math.max(0, d.totalNominal - d.terbayar);
+                    const todayStr = new Date().toISOString().slice(0, 10);
+                    const lewat = Boolean(d.tenggat && d.tenggat < todayStr);
+                    const akunNama = d.akunId ? fund.petaAkun.get(d.akunId)?.name : null;
+                    return (
+                      <li key={d.id} className="flex items-center gap-3 py-2">
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${d.tipe === "piutang" ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
+                          <IHandCoins size={18} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-slate-100">
+                            {d.pihak}
+                            <span className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${d.tipe === "piutang" ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
+                              {d.tipe}
+                            </span>
+                            {lewat ? <span className="ml-1 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">lewat tempo</span> : null}
+                          </p>
+                          <p className="truncate text-xs text-slate-400">
+                            Sisa {formatUang(sisa)}{d.tenggat ? ` • tempo ${formatTanggal(d.tenggat)}` : ""}{akunNama ? ` • ${akunNama}` : ""}
+                          </p>
+                        </div>
+                        <p className={`tnum shrink-0 text-sm font-bold ${d.tipe === "piutang" ? "text-emerald-400" : "text-rose-400"}`}>
+                          {formatUang(sisa)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {ringkasUtang.totalAktif > ringkasUtang.aktif.length ? (
+                <p className="mt-2 text-[11px] text-slate-500">+ {ringkasUtang.totalAktif - ringkasUtang.aktif.length} catatan aktif lainnya</p>
+              ) : null}
+            </Card>
+          </div>
+        )}
       </div>
 
       <div className="mt-4 grid gap-3.5 lg:grid-cols-2">

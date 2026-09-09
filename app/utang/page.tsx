@@ -38,6 +38,39 @@ export default function UtangPage() {
   const [editItem, setEditItem] = useState<UtangPiutang | null>(null);
   const [bayarItem, setBayarItem] = useState<UtangPiutang | null>(null);
   const [riwayatTerbuka, setRiwayatTerbuka] = useState<Record<string, boolean>>({});
+  const [sesuaikanBusy, setSesuaikanBusy] = useState<string | null>(null);
+
+  // Cek apakah mutasi kas awal sudah ada (untuk data lama sebelum fitur auto-potong).
+  // Saldo = saldoAwal + transaksi, jadi tanpa transaksi ini saldo kartu tidak berubah.
+  const kasSudahTercatat = (d: UtangPiutang) => {
+    if (!d.akunId) return true;
+    const tipePinjaman = d.tipe === "utang" ? "income" : "expense";
+    return fund.transactions.some(
+      (t) =>
+        t.akunId === d.akunId &&
+        t.jumlah === d.totalNominal &&
+        t.type === tipePinjaman &&
+        t.tanggal === d.tanggalMulai
+    );
+  };
+
+  const handleSesuaikan = async (d: UtangPiutang) => {
+    const akunNama = d.akunId ? fund.petaAkun.get(d.akunId)?.name ?? "akun" : "akun";
+    const efek = d.tipe === "piutang" ? "mengurangi" : "menambah";
+    if (
+      !confirm(
+        `Sesuaikan saldo ${akunNama} sekarang?\nIni akan ${efek} saldo sebesar ${d.totalNominal.toLocaleString("id-ID")} agar sesuai dengan ${d.tipe} ke "${d.pihak}". Lanjutkan?`
+      )
+    )
+      return;
+    setSesuaikanBusy(d.id);
+    try {
+      const hasil = await fund.sesuaikanKasAwalUtang(d.id);
+      alert(hasil.message);
+    } finally {
+      setSesuaikanBusy(null);
+    }
+  };
 
   // Ringkasan Finansial
   const ringkasan = useMemo(() => {
@@ -374,6 +407,30 @@ export default function UtangPage() {
                       &quot;{d.catatan}&quot;
                     </p>
                   )}
+
+                  {/* Peringatan bila mutasi kas awal belum ada (data lama) */}
+                  {d.akunId && !kasSudahTercatat(d) && (
+                    <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed">
+                      <p className="font-bold text-amber-300">
+                        Belum memotong saldo {akunNama ?? "akun"}.
+                      </p>
+                      <p className="mt-1 text-slate-300">
+                        Catatan ini dibuat sebelum fitur potong otomatis, jadi saldo belum berubah.
+                        Klik tombol di bawah untuk {d.tipe === "piutang" ? "mengurangi" : "menambah"} saldo sebesar{" "}
+                        <span className="font-bold text-white">{formatUang(d.totalNominal)}</span>.
+                      </p>
+                      <div className="mt-2">
+                        <Tombol
+                          kecil
+                          onClick={() => handleSesuaikan(d)}
+                          disabled={sesuaikanBusy === d.id}
+                        >
+                          <IHandCoins size={15} />{" "}
+                          {sesuaikanBusy === d.id ? "Memproses..." : `Sesuaikan saldo ${akunNama ?? ""} sekarang`}
+                        </Tombol>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Footer Baris Bawah: Tombol Cicilan & Riwayat */}
@@ -485,6 +542,7 @@ function ModalTambahUtang({
   onTutup: () => void;
 }) {
   const fund = useFund();
+  const { formatUang } = usePrivacy();
 
   const [tipe, setTipe] = useState<TipeUtangPiutang>(item?.tipe ?? "piutang");
   const [pihak, setPihak] = useState(item?.pihak ?? "");
@@ -499,9 +557,11 @@ function ModalTambahUtang({
   );
   const [tenggat, setTenggat] = useState(item?.tenggat ?? "");
   const [akunId, setAkunId] = useState(item?.akunId ?? fund.accounts[0]?.id ?? "");
-  const [catatKeTransaksi, setCatatKeTransaksi] = useState(false);
   const [catatan, setCatatan] = useState(item?.catatan ?? "");
   const [galat, setGalat] = useState("");
+
+  const akunTerpilih = fund.accounts.find((a) => a.id === akunId);
+  const saldoAkunTerpilih = akunId ? (fund.saldoPerAkun.get(akunId) ?? 0) : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -532,7 +592,7 @@ function ModalTambahUtang({
         catatan: catatan.trim() || undefined,
       });
     } else {
-      // Tambah mode
+      // Tambah mode — saldo akun otomatis disesuaikan (piutang kurangi saldo, utang tambah saldo)
       await fund.tambahUtang({
         tipe,
         pihak: pihak.trim(),
@@ -542,7 +602,6 @@ function ModalTambahUtang({
         tenggat: tenggat || undefined,
         akunId: akunId || undefined,
         catatan: catatan.trim() || undefined,
-        catatKeTransaksi: catatKeTransaksi && Boolean(akunId),
       });
     }
 
@@ -652,23 +711,27 @@ function ModalTambahUtang({
           </Select>
         </Field>
 
-        {/* Checkbox catat ke kas jika mode tambah dan akun dipilih */}
-        {!item && akunId && (
-          <label className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-slate-900/40 p-3 text-xs text-slate-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={catatKeTransaksi}
-              onChange={(e) => setCatatKeTransaksi(e.target.checked)}
-              className="h-4 w-4 rounded accent-emerald-500 cursor-pointer"
-            />
-            <span>
-              Catat langsung ke riwayat transaksi kas sekarang (
-              {tipe === "utang"
-                ? "Pemasukan kas dari pinjaman"
-                : "Pengeluaran kas untuk memberi pinjaman"}
-              )
-            </span>
-          </label>
+        {/* Info otomatis potong/tambah saldo kas */}
+        {!item && akunId && akunTerpilih && (
+          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.07] p-3 text-xs leading-relaxed text-slate-300">
+            <p className="font-bold text-emerald-300">Saldo otomatis disesuaikan</p>
+            <p className="mt-1">
+              {tipe === "piutang" ? (
+                <>
+                  Saldo <span className="font-semibold text-white">{akunTerpilih.name}</span> ({formatUang(saldoAkunTerpilih)}) akan{" "}
+                  <span className="font-bold text-rose-300">langsung berkurang</span> sebesar nominal pinjaman karena dicatat sebagai pengeluaran kas.
+                </>
+              ) : (
+                <>
+                  Saldo <span className="font-semibold text-white">{akunTerpilih.name}</span> ({formatUang(saldoAkunTerpilih)}) akan{" "}
+                  <span className="font-bold text-emerald-300">langsung bertambah</span> sebesar nominal pinjaman karena dicatat sebagai pemasukan kas.
+                </>
+              )}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Pilih &quot;-- Tanpa akun khusus --&quot; bila tidak ingin mengubah saldo akun mana pun.
+            </p>
+          </div>
         )}
 
         {/* Catatan Deskripsi */}

@@ -5,7 +5,7 @@ import RealtimeSync from "@/components/RealtimeSync";
 import { PrivacyProvider } from "@/lib/privacy";
 
 export const metadata: Metadata = {
-  title: "Artas — Keuangan Personal Lokal",
+  title: "Artas - Keuangan Personal Lokal",
   description:
     "Catat pemasukan, pengeluaran, anggaran, dan target tabungan. Data tersimpan di perangkatmu, bisa diunduh sebagai file.",
   manifest: "/manifest.json",
