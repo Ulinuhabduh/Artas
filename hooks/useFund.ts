@@ -87,37 +87,11 @@ async function pastikanSeed() {
       db.categories.count(),
       db.accounts.count(),
     ]);
-    if (jmlKat === 0) {
-      await db.categories.bulkPut(KATEGORI_BAWAAN);
-    } else {
-      // Pastikan kategori bawaan "Kos (Tempat Tinggal)" otomatis tersedia untuk pengguna lama
-      const adaKos = await db.categories.get("kat-kos");
-      if (!adaKos) {
-        const katKos = KATEGORI_BAWAAN.find((k) => k.id === "kat-kos");
-        if (katKos) {
-          await db.categories.put(katKos);
-          void pushCategory(katKos);
-        }
-      }
-    }
-    if (jmlAkun === 0) {
-      await db.accounts.bulkPut(AKUN_BAWAAN);
-    } else {
-      // Pastikan akun-akun penyimpanan saldo penting (Debit, DANA, GoPay) juga tersedia jika pengguna lama hanya punya akun tunai bawaan
-      for (const a of AKUN_BAWAAN) {
-        const ada = await db.accounts.get(a.id);
-        if (!ada) {
-          const allAccs = await db.accounts.toArray();
-          const adaMirip = allAccs.some(
-            (item) => item.name.toLowerCase().trim() === a.name.toLowerCase().trim()
-          );
-          if (!adaMirip) {
-            await db.accounts.put(a);
-            void pushAccount(a);
-          }
-        }
-      }
-    }
+
+    // Seed hanya saat database benar-benar kosong. Jangan menambahkan ulang
+    // data bawaan setelah pengguna menghapusnya.
+    if (jmlKat === 0) await db.categories.bulkPut(KATEGORI_BAWAAN);
+    if (jmlAkun === 0) await db.accounts.bulkPut(AKUN_BAWAAN);
   } catch (err) {
     console.warn("Gagal inisialisasi data bawaan:", err);
   }
@@ -323,8 +297,27 @@ export function useFund() {
     void pushAccount(baru);
   }
   async function hapusAkun(id: string) {
-    const dipakai = state.transactions.some((t) => t.akunId === id);
-    if (dipakai) throw new Error("Akun masih dipakai transaksi, tidak bisa dihapus.");
+    if (state.accounts.length <= 1) {
+      throw new Error("Minimal satu dompet harus ada.");
+    }
+
+    const jmlTrx = state.transactions.filter((t) => t.akunId === id).length;
+    const jmlRutin = state.recurring.filter((r) => r.akunId === id).length;
+    const jmlUtang = state.debts.filter(
+      (d) => d.akunId === id || d.riwayat?.some((r) => r.akunId === id)
+    ).length;
+    const bagian = [
+      jmlTrx ? `${jmlTrx} transaksi` : "",
+      jmlRutin ? `${jmlRutin} tagihan rutin` : "",
+      jmlUtang ? `${jmlUtang} catatan utang` : "",
+    ].filter(Boolean);
+
+    if (bagian.length > 0) {
+      throw new Error(
+        `Dompet masih dipakai (${bagian.join(", ")}). Hapus atau pindahkan data tersebut dulu.`
+      );
+    }
+
     await db.accounts.delete(id);
     beriTahuBerubah();
     await deleteAccountFromCloud(id);
