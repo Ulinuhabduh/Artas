@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 import { formatRp as formatRpBase } from "./format";
 
 interface PrivacyContextType {
@@ -10,6 +10,28 @@ interface PrivacyContextType {
 }
 
 const STORAGE_KEY = "artas_mode_privasi";
+const EVENT_KEY = "artas-privasi";
+
+function berlangganan(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(EVENT_KEY, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(EVENT_KEY, callback);
+  };
+}
+
+function bacaSnapshot() {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function bacaSnapshotServer() {
+  return false;
+}
 
 const PrivacyContext = createContext<PrivacyContextType>({
   privasi: false,
@@ -18,19 +40,17 @@ const PrivacyContext = createContext<PrivacyContextType>({
 });
 
 export function PrivacyProvider({ children }: { children: ReactNode }) {
-  const [privasi, setPrivasi] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem(STORAGE_KEY) === "true";
-  });
+  // useSyncExternalStore memberi snapshot server `false` saat hydration,
+  // lalu membaca localStorage setelah mount tanpa memicu hydration mismatch.
+  const privasi = useSyncExternalStore(berlangganan, bacaSnapshot, bacaSnapshotServer);
 
   const togglePrivasi = () => {
-    setPrivasi((prev) => {
-      const next = !prev;
-      if (typeof window !== "undefined") {
-        localStorage.setItem(STORAGE_KEY, String(next));
-      }
-      return next;
-    });
+    try {
+      localStorage.setItem(STORAGE_KEY, String(!privasi));
+    } catch {
+      // localStorage bisa diblokir; tetap beri sinyal ke komponen lain.
+    }
+    window.dispatchEvent(new Event(EVENT_KEY));
   };
 
   const formatUang = (n: number) => {

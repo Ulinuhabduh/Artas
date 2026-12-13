@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFund } from "@/hooks/useFund";
 import { usePrivacy } from "@/lib/privacy";
 import {
@@ -17,12 +17,14 @@ import {
 } from "@/components/ui";
 import {
   KatIcon,
-  IPlus,
+  ICheck,
+  IFilter,
   IPencil,
-  ITrash,
+  IPlus,
   IReceipt,
   IRepeat,
-  ICheck,
+  ISearch,
+  ITrash,
 } from "@/components/icons";
 import { formatRibuan, formatTanggal, hariIni, parseRp } from "@/lib/format";
 import type {
@@ -35,6 +37,16 @@ import type {
 type TabHalaman = "riwayat" | "rutin";
 type TabForm = "expense" | "income" | "transfer";
 
+interface GrupKategori {
+  id: string;
+  nama: string;
+  icon: string;
+  color: string;
+  tipe: TipeTransaksi;
+  total: number;
+  items: Transaksi[];
+}
+
 export default function TransaksiPage() {
   const fund = useFund();
   const { formatUang } = usePrivacy();
@@ -45,6 +57,7 @@ export default function TransaksiPage() {
   const [q, setQ] = useState("");
   const [filterKat, setFilterKat] = useState("");
   const [filterAkun, setFilterAkun] = useState("");
+  const [bukaFilter, setBukaFilter] = useState(false);
   const [bukaTrx, setBukaTrx] = useState(false);
   const [editTrxId, setEditTrxId] = useState<string | null>(null);
 
@@ -52,6 +65,22 @@ export default function TransaksiPage() {
   const [bukaRutin, setBukaRutin] = useState(false);
   const [editRutinItem, setEditRutinItem] = useState<TransaksiBerulang | null>(null);
   const [pesanSukses, setPesanSukses] = useState("");
+
+  const filterAktif = Number(Boolean(filterKat)) + Number(Boolean(filterAkun));
+
+  // Buka form otomatis dari tombol "Catat" (/#baru)
+  useEffect(() => {
+    const bukaDariHash = () => {
+      if (window.location.hash !== "#baru") return;
+      setTabHalaman("riwayat");
+      setEditTrxId(null);
+      setBukaTrx(true);
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    };
+    bukaDariHash();
+    window.addEventListener("hashchange", bukaDariHash);
+    return () => window.removeEventListener("hashchange", bukaDariHash);
+  }, []);
 
   const hasilTrx = useMemo(() => {
     const k = q.toLowerCase();
@@ -68,6 +97,30 @@ export default function TransaksiPage() {
     });
   }, [fund.transactions, fund.petaKategori, q, filterKat, filterAkun]);
 
+  // Kelompokkan berdasarkan kategori, urut dari transaksi terbaru.
+  const grupKategori = useMemo(() => {
+    const peta = new Map<string, GrupKategori>();
+    for (const t of hasilTrx.slice(0, 250)) {
+      const kat = fund.petaKategori.get(t.kategoriId);
+      const ada = peta.get(t.kategoriId);
+      if (ada) {
+        ada.total += t.jumlah;
+        ada.items.push(t);
+        continue;
+      }
+      peta.set(t.kategoriId, {
+        id: t.kategoriId,
+        nama: kat?.name ?? "Lainnya",
+        icon: kat?.icon ?? "",
+        color: kat?.color ?? "#64748b",
+        tipe: kat?.type ?? t.type,
+        total: t.jumlah,
+        items: [t],
+      });
+    }
+    return [...peta.values()];
+  }, [hasilTrx, fund.petaKategori]);
+
   // Ringkasan rutin
   const ringkasanRutin = useMemo(() => {
     let estimasiKeluar = 0;
@@ -77,7 +130,6 @@ export default function TransaksiPage() {
     for (const r of fund.recurring) {
       if (!r.aktif) continue;
       aktifCount++;
-      // Normalisasi estimasi bulanan sederhana
       let faktor = 1;
       if (r.frekuensi === "harian") faktor = 30;
       else if (r.frekuensi === "mingguan") faktor = 4;
@@ -93,30 +145,30 @@ export default function TransaksiPage() {
 
   const handleCatatRutin = async (r: TransaksiBerulang) => {
     await fund.catatTransaksiRutin(r.id);
-    setPesanSukses(`Transaksi "${r.nama}" berhasil dicatat ke pembukuan kas.`);
+    setPesanSukses(`Transaksi "${r.nama}" berhasil dicatat.`);
     setTimeout(() => setPesanSukses(""), 4000);
   };
 
   const bulanIniStr = new Date().toISOString().slice(0, 7);
 
+  const bukaFormBaru = () => {
+    setEditTrxId(null);
+    setBukaTrx(true);
+  };
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-5">
       <JudulHalaman
         judul="Transaksi"
         sub={
           tabHalaman === "riwayat"
-            ? `${hasilTrx.length} dari ${fund.transactions.length} riwayat transaksi`
-            : `${fund.recurring.length} langganan & tagihan rutin terjadwal`
+            ? `${hasilTrx.length} dari ${fund.transactions.length} transaksi`
+            : `${fund.recurring.length} tagihan & langganan rutin`
         }
         aksi={
           tabHalaman === "riwayat" ? (
-            <Tombol
-              onClick={() => {
-                setEditTrxId(null);
-                setBukaTrx(true);
-              }}
-            >
-              <IPlus size={18} /> Tambah Transaksi
+            <Tombol onClick={bukaFormBaru}>
+              <IPlus size={18} /> Catat transaksi
             </Tombol>
           ) : (
             <Tombol
@@ -125,81 +177,84 @@ export default function TransaksiPage() {
                 setBukaRutin(true);
               }}
             >
-              <IPlus size={18} /> Tambah Tagihan Rutin
+              <IPlus size={18} /> Tambah tagihan rutin
             </Tombol>
           )
         }
       />
 
-      {/* Switcher Tab Utama: Riwayat vs Tagihan Rutin */}
-      <div className="flex items-center gap-2 border-b border-white/[0.08] pb-2">
+      {/* Tab utama */}
+      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
         <button
           type="button"
           onClick={() => setTabHalaman("riwayat")}
-          className={`flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+          className={`flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
             tabHalaman === "riwayat"
-              ? "bg-emerald-500 font-bold text-slate-950 shadow-[0_2px_12px_rgba(16,185,129,0.3)]"
-              : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+              ? "bg-emerald-50 text-emerald-800"
+              : "text-slate-500 hover:text-slate-800"
           }`}
         >
-          <IReceipt size={17} />
-          <span>Semua Transaksi</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[10px] ${
-              tabHalaman === "riwayat"
-                ? "bg-slate-950/20 text-slate-950 font-black"
-                : "bg-slate-800 text-slate-300"
-            }`}
-          >
+          <IReceipt size={16} />
+          Riwayat
+          <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${tabHalaman === "riwayat" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-500"}`}>
             {fund.transactions.length}
           </span>
         </button>
-
         <button
           type="button"
           onClick={() => setTabHalaman("rutin")}
-          className={`flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+          className={`flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
             tabHalaman === "rutin"
-              ? "bg-emerald-500 font-bold text-slate-950 shadow-[0_2px_12px_rgba(16,185,129,0.3)]"
-              : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+              ? "bg-emerald-50 text-emerald-800"
+              : "text-slate-500 hover:text-slate-800"
           }`}
         >
-          <IRepeat size={17} />
-          <span>Tagihan & Langganan Rutin</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[10px] ${
-              tabHalaman === "rutin"
-                ? "bg-slate-950/20 text-slate-950 font-black"
-                : "bg-slate-800 text-slate-300"
-            }`}
-          >
+          <IRepeat size={16} />
+          Rutin
+          <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${tabHalaman === "rutin" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-500"}`}>
             {fund.recurring.length}
           </span>
         </button>
       </div>
 
-      {pesanSukses && (
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/15 p-3.5 text-xs font-semibold text-emerald-300">
-          ✓ {pesanSukses}
+      {pesanSukses ? (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+          <ICheck size={16} /> {pesanSukses}
         </div>
-      )}
+      ) : null}
 
       {/* ======================================================== */}
-      {/* TAMPILAN 1: RIWAYAT TRANSAKSI                            */}
+      {/* RIWAYAT TRANSAKSI                                         */}
       {/* ======================================================== */}
-      {tabHalaman === "riwayat" && (
+      {tabHalaman === "riwayat" ? (
         <>
-          <Card className="mb-3.5 sm:mb-4 !p-2.5 sm:!p-4" indeks={0}>
-            <div className="grid gap-2 sm:grid-cols-3">
-              <div className="sm:col-span-1">
+          <Card className="!p-3 sm:!p-4" indeks={0}>
+            <div className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                <ISearch size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <Input
                   aria-label="Cari transaksi"
-                  placeholder="Cari kategori / catatan / nominal…"
+                  placeholder="Cari kategori, catatan, atau nominal…"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
+                  className="pl-9"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:col-span-2 sm:grid-cols-2">
+              <Tombol
+                varian="kedua"
+                kecil
+                onClick={() => setBukaFilter((v) => !v)}
+                ariaLabel="Buka filter transaksi"
+              >
+                <IFilter size={15} /> Filter
+                {filterAktif > 0 ? (
+                  <span className="rounded-full bg-emerald-100 px-1.5 text-[10px] font-bold text-emerald-800">{filterAktif}</span>
+                ) : null}
+              </Tombol>
+            </div>
+
+            {bukaFilter ? (
+              <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[1fr_1fr_auto]">
                 <Select
                   aria-label="Filter kategori"
                   value={filterKat}
@@ -217,159 +272,162 @@ export default function TransaksiPage() {
                   value={filterAkun}
                   onChange={(e) => setFilterAkun(e.target.value)}
                 >
-                  <option value="">Semua akun</option>
+                  <option value="">Semua dompet</option>
                   {fund.accounts.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>
                   ))}
                 </Select>
+                <Tombol
+                  varian="hantu"
+                  kecil
+                  disabled={filterAktif === 0 && !q}
+                  onClick={() => {
+                    setFilterKat("");
+                    setFilterAkun("");
+                    setQ("");
+                  }}
+                >
+                  Reset
+                </Tombol>
               </div>
-            </div>
+            ) : null}
           </Card>
 
           {hasilTrx.length === 0 ? (
             <Kosong
               ikon={<IReceipt size={32} />}
-              teks="Tidak ada transaksi yang cocok. Tambah yang baru yuk."
+              teks="Belum ada transaksi yang cocok. Coba ubah filter atau catat transaksi baru."
               aksi={
-                <Tombol
-                  kecil
-                  onClick={() => {
-                    setEditTrxId(null);
-                    setBukaTrx(true);
-                  }}
-                >
-                  <IPlus size={16} /> Tambah transaksi
+                <Tombol kecil onClick={bukaFormBaru}>
+                  <IPlus size={16} /> Catat transaksi
                 </Tombol>
               }
             />
           ) : (
-            <Card className="!p-0 overflow-hidden" indeks={1}>
-              <ul className="divide-y divide-white/[0.06]">
-                {hasilTrx.slice(0, 250).map((t) => {
-                  const kat = fund.petaKategori.get(t.kategoriId);
-                  const akun = fund.petaAkun.get(t.akunId);
-                  return (
-                    <li
-                      key={t.id}
-                      className="anim-item flex items-center justify-between gap-2.5 px-3 py-3 transition-colors duration-150 hover:bg-white/[0.02] sm:gap-4 sm:px-5"
-                    >
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-                        <span
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11"
-                          style={{
-                            background: `${kat?.color ?? "#64748b"}25`,
-                            color: kat?.color ?? "#64748b",
-                          }}
+            <div className="columns-1 gap-4 md:columns-2">
+              {grupKategori.map((grup, gi) => (
+                <Card key={grup.id} className="mb-4 break-inside-avoid overflow-hidden !p-0" indeks={gi}>
+                  <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2.5 sm:px-5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                        style={{
+                          background: `${grup.color}14`,
+                          color: grup.color,
+                        }}
+                      >
+                        <KatIcon name={grup.icon} size={17} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-800">{grup.nama}</p>
+                        <p className="text-[11px] text-slate-500">{grup.items.length} transaksi</p>
+                      </div>
+                    </div>
+                    <p className={`tnum shrink-0 text-sm font-bold ${grup.tipe === "income" ? "text-emerald-700" : "text-rose-600"}`}>
+                      {grup.tipe === "income" ? "+" : "−"}{formatUang(grup.total)}
+                    </p>
+                  </div>
+
+                  <ul className="divide-y divide-slate-100">
+                    {grup.items.map((t) => {
+                      const akun = fund.petaAkun.get(t.akunId);
+                      return (
+                        <li
+                          key={t.id}
+                          className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-slate-50 sm:gap-4 sm:px-5"
                         >
-                          <KatIcon name={kat?.icon ?? ""} size={19} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline justify-between gap-1.5 sm:justify-start">
-                            <p className="truncate text-sm font-bold text-white">
-                              {kat?.name ?? "-"}
-                            </p>
-                            <p
-                              className={`tnum text-sm font-bold sm:hidden shrink-0 ${
-                                t.type === "income"
-                                  ? "text-emerald-400"
-                                  : "text-rose-400"
-                              }`}
-                            >
-                              {t.type === "income" ? "+" : "−"}
-                              {formatUang(t.jumlah)}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-1.5 sm:justify-start">
+                              <p className="truncate text-sm text-slate-700">
+                                {t.catatan || "Tanpa catatan"}
+                              </p>
+                              <p
+                                className={`tnum shrink-0 text-sm font-bold sm:hidden ${
+                                  t.type === "income" ? "text-emerald-700" : "text-rose-600"
+                                }`}
+                              >
+                                {t.type === "income" ? "+" : "−"}
+                                {formatUang(t.jumlah)}
+                              </p>
+                            </div>
+                            <p className="truncate text-[11px] text-slate-500 sm:text-xs">
+                              {formatTanggal(t.tanggal)} • {akun?.name ?? "-"}
                             </p>
                           </div>
-                          <p className="truncate text-[11px] sm:text-xs text-slate-400">
-                            {formatTanggal(t.tanggal)} • {akun?.name ?? "-"}
-                            {t.catatan ? ` • ${t.catatan}` : ""}
+
+                          <p
+                            className={`tnum hidden shrink-0 text-sm font-bold sm:block ${
+                              t.type === "income" ? "text-emerald-700" : "text-rose-600"
+                            }`}
+                          >
+                            {t.type === "income" ? "+" : "−"}
+                            {formatUang(t.jumlah)}
                           </p>
-                        </div>
-                      </div>
 
-                      <p
-                        className={`tnum hidden shrink-0 text-sm font-bold sm:block ${
-                          t.type === "income"
-                            ? "text-emerald-400"
-                            : "text-rose-400"
-                        }`}
-                      >
-                        {t.type === "income" ? "+" : "−"}
-                        {formatUang(t.jumlah)}
-                      </p>
-
-                      <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditTrxId(t.id);
-                            setBukaTrx(true);
-                          }}
-                          aria-label={`Ubah transaksi ${kat?.name ?? ""}`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-emerald-400 transition-colors hover:bg-emerald-500/15 active:scale-95 sm:min-h-[44px] sm:min-w-[44px] cursor-pointer"
-                        >
-                          <IPencil size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (confirm("Hapus transaksi ini?")) {
-                              fund.hapusTransaksi(t.id);
-                            }
-                          }}
-                          aria-label={`Hapus transaksi ${kat?.name ?? ""}`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-rose-400 transition-colors hover:bg-rose-500/15 active:scale-95 sm:min-h-[44px] sm:min-w-[44px] cursor-pointer"
-                        >
-                          <ITrash size={17} />
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Card>
+                          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditTrxId(t.id);
+                                setBukaTrx(true);
+                              }}
+                              aria-label={`Ubah transaksi ${grup.nama}`}
+                              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-700 sm:h-10 sm:w-10"
+                            >
+                              <IPencil size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm("Hapus transaksi ini?")) {
+                                  fund.hapusTransaksi(t.id);
+                                }
+                              }}
+                              aria-label={`Hapus transaksi ${grup.nama}`}
+                              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 sm:h-10 sm:w-10"
+                            >
+                              <ITrash size={16} />
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Card>
+              ))}
+            </div>
           )}
         </>
-      )}
+      ) : null}
 
       {/* ======================================================== */}
-      {/* TAMPILAN 2: TAGIHAN & LANGGANAN RUTIN                    */}
+      {/* TAGIHAN & LANGGANAN RUTIN                                 */}
       {/* ======================================================== */}
-      {tabHalaman === "rutin" && (
+      {tabHalaman === "rutin" ? (
         <div className="space-y-4">
-          {/* Ringkasan Estimasi Bulanan */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.07] p-4 backdrop-blur-xl">
-              <span className="text-xs font-semibold text-rose-300">
-                Estimasi Pengeluaran Rutin / Bulan
-              </span>
-              <p className="tnum mt-1 font-display text-xl sm:text-2xl font-black text-white">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-rose-100 bg-rose-50 p-4">
+              <p className="text-xs font-semibold text-rose-700">Estimasi pengeluaran rutin / bulan</p>
+              <p className="tnum mt-1 font-display text-xl font-bold text-slate-900 sm:text-2xl">
                 {formatUang(Math.round(ringkasanRutin.estimasiKeluar))}
               </p>
-              <p className="mt-1 text-[11px] text-slate-400">
-                {ringkasanRutin.aktifCount} langganan aktif tercatat
-              </p>
+              <p className="mt-1 text-[11px] text-slate-500">{ringkasanRutin.aktifCount} tagihan aktif</p>
             </div>
-
-            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.07] p-4 backdrop-blur-xl">
-              <span className="text-xs font-semibold text-emerald-300">
-                Estimasi Pemasukan Rutin / Bulan
-              </span>
-              <p className="tnum mt-1 font-display text-xl sm:text-2xl font-black text-white">
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
+              <p className="text-xs font-semibold text-emerald-700">Estimasi pemasukan rutin / bulan</p>
+              <p className="tnum mt-1 font-display text-xl font-bold text-slate-900 sm:text-2xl">
                 {formatUang(Math.round(ringkasanRutin.estimasiMasuk))}
               </p>
-              <p className="mt-1 text-[11px] text-slate-400">
-                Gaji, dividen, atau pemasukan tetap berulang
-              </p>
+              <p className="mt-1 text-[11px] text-slate-500">Pemasukan tetap berulang</p>
             </div>
           </div>
 
-          {/* Daftar Langganan */}
           {fund.recurring.length === 0 ? (
             <Kosong
               ikon={<IRepeat size={36} />}
-              teks="Belum ada transaksi berulang. Catat langganan Netflix, Spotify, BPJS, Wi-Fi, atau gaji bulanan agar tidak lupa."
+              teks="Catat langganan atau tagihan rutin seperti Wi-Fi, BPJS, atau gaji bulanan agar tidak terlewat."
               aksi={
                 <Tombol
                   kecil
@@ -378,12 +436,12 @@ export default function TransaksiPage() {
                     setBukaRutin(true);
                   }}
                 >
-                  <IPlus size={16} /> Buat Tagihan Rutin
+                  <IPlus size={16} /> Buat tagihan rutin
                 </Tombol>
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {fund.recurring.map((r, i) => {
                 const kat = fund.petaKategori.get(r.kategoriId);
                 const akun = fund.petaAkun.get(r.akunId);
@@ -394,50 +452,40 @@ export default function TransaksiPage() {
                   <Card
                     key={r.id}
                     indeks={i}
-                    className={`flex flex-col justify-between transition-all ${
-                      !r.aktif ? "opacity-60 grayscale-[40%]" : ""
-                    }`}
+                    className={`flex flex-col justify-between ${!r.aktif ? "opacity-60" : ""}`}
                   >
                     <div>
-                      {/* Baris Atas */}
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
                           <span
                             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
                             style={{
-                              background: `${kat?.color ?? "#64748b"}25`,
+                              background: `${kat?.color ?? "#64748b"}14`,
                               color: kat?.color ?? "#64748b",
                             }}
                           >
                             <KatIcon name={kat?.icon ?? ""} size={19} />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <h3 className="text-sm font-bold text-white truncate">
-                              {r.nama}
-                            </h3>
-                            <p className="text-[11px] text-slate-400 truncate">
+                            <h3 className="truncate text-sm font-semibold text-slate-800">{r.nama}</h3>
+                            <p className="truncate text-[11px] text-slate-500">
                               {kat?.name ?? "-"} • {akun?.name ?? "-"}
                             </p>
                           </div>
                         </div>
 
-                        {/* Switch Aktif & Action */}
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex shrink-0 items-center gap-0.5">
                           <button
                             type="button"
                             onClick={() => fund.toggleAktifBerulang(r.id)}
-                            title={
+                            title={r.aktif ? "Jeda tagihan rutin" : "Aktifkan tagihan rutin"}
+                            className={`min-h-[34px] cursor-pointer rounded-lg border px-2 text-[10px] font-bold transition-colors ${
                               r.aktif
-                                ? "Nonaktifkan tagihan rutin"
-                                : "Aktifkan tagihan rutin"
-                            }
-                            className={`rounded-lg px-2 py-1 text-[10px] font-black cursor-pointer ${
-                              r.aktif
-                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                : "bg-slate-800 text-slate-400 border border-white/10"
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : "border-slate-200 bg-slate-50 text-slate-500"
                             }`}
                           >
-                            {r.aktif ? "AKTIF" : "PAUSE"}
+                            {r.aktif ? "Aktif" : "Jeda"}
                           </button>
                           <TombolIkon
                             label={`Ubah tagihan ${r.nama}`}
@@ -453,7 +501,7 @@ export default function TransaksiPage() {
                             label={`Hapus tagihan ${r.nama}`}
                             varian="bahaya"
                             onClick={() => {
-                              if (confirm(`Hapus langganan rutin "${r.nama}"?`)) {
+                              if (confirm(`Hapus tagihan rutin "${r.nama}"?`)) {
                                 fund.hapusBerulang(r.id);
                               }
                             }}
@@ -463,23 +511,16 @@ export default function TransaksiPage() {
                         </div>
                       </div>
 
-                      {/* Info Nominal & Jadwal */}
-                      <div className="mt-3.5 rounded-xl border border-white/[0.06] bg-slate-900/40 p-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs text-slate-400">Nominal:</span>
-                          <span
-                            className={`tnum text-base font-bold ${
-                              r.tipe === "income"
-                                ? "text-emerald-400"
-                                : "text-rose-400"
-                            }`}
-                          >
+                      <div className="mt-3.5 flex items-end justify-between gap-3 rounded-xl bg-slate-50 p-3">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Nominal</p>
+                          <p className={`tnum mt-0.5 text-base font-bold ${r.tipe === "income" ? "text-emerald-700" : "text-rose-600"}`}>
                             {r.tipe === "income" ? "+" : "−"}
                             {formatUang(r.jumlah)}
-                          </span>
+                          </p>
                         </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-                          <span className="rounded-md border border-white/10 bg-slate-800/80 px-2 py-0.5 font-semibold text-slate-300">
+                        <div className="text-right">
+                          <p className="text-[11px] font-semibold text-slate-600">
                             {r.frekuensi === "bulanan"
                               ? `Tiap tgl ${r.tanggalJatuhTempo}`
                               : r.frekuensi === "mingguan"
@@ -487,34 +528,25 @@ export default function TransaksiPage() {
                                 : r.frekuensi === "harian"
                                   ? "Tiap hari"
                                   : "Tiap tahun"}
-                          </span>
-                          {sudahDicatatBulanIni ? (
-                            <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-300 font-semibold">
-                              ✓ Dicatat bulan ini ({r.terakhirDicatat})
-                            </span>
-                          ) : (
-                            <span className="rounded-md border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-amber-300 font-semibold">
-                              Belum dicatat bulan ini
-                            </span>
-                          )}
+                          </p>
+                          <p className={`mt-0.5 text-[10px] ${sudahDicatatBulanIni ? "text-emerald-700" : "text-amber-700"}`}>
+                            {sudahDicatatBulanIni ? "Sudah dicatat bulan ini" : "Belum dicatat bulan ini"}
+                          </p>
                         </div>
                       </div>
 
-                      {r.catatan && (
-                        <p className="mt-2 text-xs text-slate-400 italic">
-                          &quot;{r.catatan}&quot;
-                        </p>
-                      )}
+                      {r.catatan ? (
+                        <p className="mt-2 text-xs italic text-slate-500">&quot;{r.catatan}&quot;</p>
+                      ) : null}
                     </div>
 
-                    {/* Tombol Catat Instan */}
-                    <div className="mt-3 pt-3 border-t border-white/[0.06]">
+                    <div className="mt-3 border-t border-slate-100 pt-3">
                       <button
                         type="button"
                         onClick={() => handleCatatRutin(r)}
-                        className="w-full flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-emerald-500/40 hover:bg-emerald-500/15 hover:text-emerald-300 transition-all cursor-pointer active:scale-98"
+                        className="flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800"
                       >
-                        <IPlus size={15} /> Catat ke Transaksi Sekarang
+                        <IPlus size={15} /> Catat sekarang
                       </button>
                     </div>
                   </Card>
@@ -523,10 +555,10 @@ export default function TransaksiPage() {
             </div>
           )}
         </div>
-      )}
+      ) : null}
 
-      {/* Modal Transaksi Biasa */}
-      {bukaTrx && (
+      {/* Modal Transaksi */}
+      {bukaTrx ? (
         <FormTransaksi
           editData={
             editTrxId
@@ -538,10 +570,10 @@ export default function TransaksiPage() {
             setEditTrxId(null);
           }}
         />
-      )}
+      ) : null}
 
       {/* Modal Tagihan Rutin */}
-      {bukaRutin && (
+      {bukaRutin ? (
         <ModalFormRutin
           item={editRutinItem}
           onTutup={() => {
@@ -549,7 +581,7 @@ export default function TransaksiPage() {
             setEditRutinItem(null);
           }}
         />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -567,28 +599,33 @@ function FormTransaksi({
   const fund = useFund();
   const { formatUang } = usePrivacy();
 
-  const [tab, setTab] = useState<TabForm>(
-    editData ? editData.type : "expense"
-  );
+  const [tab, setTab] = useState<TabForm>(editData ? editData.type : "expense");
   const [tanggal, setTanggal] = useState(editData?.tanggal ?? hariIni());
-  const [jumlahStr, setJumlahStr] = useState(
-    editData ? formatRibuan(editData.jumlah) : ""
-  );
+  const [jumlahStr, setJumlahStr] = useState(editData ? formatRibuan(editData.jumlah) : "");
   const [kategoriId, setKategoriId] = useState(editData?.kategoriId ?? "");
-  const [akunId, setAkunId] = useState(
-    editData?.akunId ?? fund.accounts[0]?.id ?? ""
+  const [kategoriNama, setKategoriNama] = useState(
+    editData ? fund.petaKategori.get(editData.kategoriId)?.name ?? "" : ""
   );
+  const [akunId, setAkunId] = useState(editData?.akunId ?? fund.accounts[0]?.id ?? "");
   const [dariAkun, setDariAkun] = useState(fund.accounts[0]?.id ?? "");
-  const [keAkun, setKeAkun] = useState(
-    fund.accounts[1]?.id ?? fund.accounts[0]?.id ?? ""
-  );
+  const [keAkun, setKeAkun] = useState(fund.accounts[1]?.id ?? fund.accounts[0]?.id ?? "");
   const [catatan, setCatatan] = useState(editData?.catatan ?? "");
   const [galat, setGalat] = useState("");
   const [simpan, setSimpan] = useState(false);
 
-  const katTampil = fund.categories.filter((k) =>
-    editData ? k.type === editData.type : tab === "transfer" ? true : k.type === tab
+  const tipeForm: TipeTransaksi = editData ? editData.type : tab === "transfer" ? "expense" : tab;
+  const kategoriMasuk = fund.categories.filter((k) => k.type === "income");
+  const kategoriKeluar = fund.categories.filter((k) => k.type === "expense");
+  const namaKategori = kategoriNama.trim();
+  const kategoriTersimpan = kategoriKeluar.find(
+    (k) => k.name.trim().toLowerCase() === namaKategori.toLowerCase()
   );
+  const saranKategori = kategoriKeluar
+    .filter((k) => {
+      const q = namaKategori.toLowerCase();
+      return !q || k.name.toLowerCase().includes(q);
+    })
+    .slice(0, 8);
 
   async function kirim(e: React.FormEvent) {
     e.preventDefault();
@@ -600,7 +637,7 @@ function FormTransaksi({
     }
     if (tab === "transfer" && !editData) {
       if (!dariAkun || !keAkun || dariAkun === keAkun) {
-        setGalat("Pilih dua akun yang berbeda.");
+        setGalat("Pilih dua dompet yang berbeda.");
         return;
       }
       setSimpan(true);
@@ -612,25 +649,43 @@ function FormTransaksi({
       }
       return;
     }
-    const tipeEfektif: TipeTransaksi = editData
-      ? editData.type
-      : (tab as TipeTransaksi);
-    if (!kategoriId) {
+    const tipeEfektif: TipeTransaksi = editData ? editData.type : (tab as TipeTransaksi);
+    if (tipeEfektif === "expense" && !namaKategori) {
+      setGalat("Isi nama kategori dulu.");
+      return;
+    }
+    if (tipeEfektif === "income" && !kategoriId) {
       setGalat("Pilih kategori dulu.");
       return;
     }
     if (!akunId) {
-      setGalat("Pilih akun dulu.");
+      setGalat("Pilih dompet dulu.");
       return;
     }
     setSimpan(true);
     try {
+      let kategoriFinalId = kategoriId;
+
+      if (tipeEfektif === "expense") {
+        if (kategoriTersimpan) {
+          kategoriFinalId = kategoriTersimpan.id;
+        } else {
+          const baru = await fund.tambahKategori({
+            name: namaKategori,
+            type: "expense",
+            icon: "keluar",
+            color: "#64748b",
+          });
+          kategoriFinalId = baru.id;
+        }
+      }
+
       if (editData) {
         await fund.ubahTransaksi(editData.id, {
           tanggal,
           type: tipeEfektif,
           jumlah,
-          kategoriId,
+          kategoriId: kategoriFinalId,
           akunId,
           catatan,
         });
@@ -639,25 +694,24 @@ function FormTransaksi({
           tanggal,
           type: tipeEfektif,
           jumlah,
-          kategoriId,
+          kategoriId: kategoriFinalId,
           akunId,
           catatan,
         });
       }
       onTutup();
+    } catch (err) {
+      setGalat(err instanceof Error ? err.message : "Gagal menyimpan transaksi.");
     } finally {
       setSimpan(false);
     }
   }
 
   return (
-    <Modal
-      judul={editData ? "Ubah transaksi" : "Tambah transaksi"}
-      onTutup={onTutup}
-    >
+    <Modal judul={editData ? "Ubah transaksi" : "Catat transaksi"} onTutup={onTutup}>
       {!editData ? (
         <div
-          className="mb-3.5 grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-slate-950/70 p-1 text-xs sm:text-sm font-bold"
+          className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold sm:text-sm"
           role="tablist"
           aria-label="Jenis transaksi"
         >
@@ -665,11 +719,11 @@ function FormTransaksi({
             const aktif = tab === t;
             const cls = aktif
               ? t === "expense"
-                ? "bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/40 shadow-sm"
+                ? "bg-white text-rose-700 shadow-sm ring-1 ring-rose-100"
                 : t === "income"
-                  ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40 shadow-sm"
-                  : "bg-blue-500/20 text-blue-300 ring-1 ring-blue-500/40 shadow-sm"
-              : "text-slate-400 hover:text-white";
+                  ? "bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-100"
+                  : "bg-white text-blue-700 shadow-sm ring-1 ring-blue-100"
+              : "text-slate-500 hover:text-slate-800";
             return (
               <button
                 key={t}
@@ -678,15 +732,13 @@ function FormTransaksi({
                 aria-selected={aktif}
                 onClick={() => {
                   setTab(t);
+                  setKategoriId("");
+                  setKategoriNama("");
                   setGalat("");
                 }}
-                className={`min-h-[42px] cursor-pointer rounded-lg py-2 px-1 text-center truncate tracking-tight transition-all duration-200 ${cls}`}
+                className={`min-h-[42px] cursor-pointer truncate rounded-lg px-1 py-2 text-center transition-colors ${cls}`}
               >
-                {t === "expense"
-                  ? "− Keluar"
-                  : t === "income"
-                    ? "+ Masuk"
-                    : "⇄ Transfer"}
+                {t === "expense" ? "Keluar" : t === "income" ? "Masuk" : "Transfer"}
               </button>
             );
           })}
@@ -696,17 +748,9 @@ function FormTransaksi({
       <form onSubmit={kirim} className="grid gap-3.5" noValidate>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Tanggal">
-            <Input
-              type="date"
-              value={tanggal}
-              onChange={(e) => setTanggal(e.target.value)}
-              required
-            />
+            <Input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} required />
           </Field>
-          <Field
-            label="Nominal (Rp)"
-            error={galat && !parseRp(jumlahStr) ? galat : undefined}
-          >
+          <Field label="Nominal (Rp)" error={galat && !parseRp(jumlahStr) ? galat : undefined}>
             <InputRupiah
               placeholder="0"
               value={jumlahStr}
@@ -718,61 +762,91 @@ function FormTransaksi({
 
         {tab === "transfer" && !editData ? (
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Dari akun">
-              <Select
-                value={dariAkun}
-                onChange={(e) => setDariAkun(e.target.value)}
-              >
+            <Field label="Dari dompet">
+              <Select value={dariAkun} onChange={(e) => setDariAkun(e.target.value)}>
                 {fund.accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
+                  <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </Select>
             </Field>
-            <Field label="Ke akun">
-              <Select
-                value={keAkun}
-                onChange={(e) => setKeAkun(e.target.value)}
-              >
+            <Field label="Ke dompet">
+              <Select value={keAkun} onChange={(e) => setKeAkun(e.target.value)}>
                 {fund.accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
+                  <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </Select>
             </Field>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Kategori">
-              <Select
-                value={kategoriId}
-                onChange={(e) => setKategoriId(e.target.value)}
-              >
-                <option value="">— pilih —</option>
-                {katTampil.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Akun">
-              <Select
-                value={akunId}
-                onChange={(e) => setAkunId(e.target.value)}
-              >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {tipeForm === "expense" ? (
+              <>
+                <Field label="Kategori pengeluaran">
+                  <Input
+                    list="kategori-keluar-tersimpan"
+                    value={kategoriNama}
+                    onChange={(e) => {
+                      setKategoriNama(e.target.value);
+                      setGalat("");
+                    }}
+                    placeholder="Ketik kategori, cth: Kopi"
+                    maxLength={40}
+                    autoComplete="off"
+                  />
+                  {saranKategori.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {saranKategori.map((k) => {
+                        const terpilih = k.id === kategoriTersimpan?.id;
+                        return (
+                          <button
+                            key={k.id}
+                            type="button"
+                            onClick={() => setKategoriNama(k.name)}
+                            className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-medium transition-colors ${
+                              terpilih
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800"
+                            }`}
+                          >
+                            <KatIcon name={k.icon} size={13} />
+                            {k.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                  {namaKategori && !kategoriTersimpan ? (
+                    <span className="mt-1.5 block text-[11px] font-medium text-emerald-700">
+                      Kategori baru akan disimpan otomatis.
+                    </span>
+                  ) : null}
+                </Field>
+              </>
+            ) : (
+              <Field label="Kategori">
+                <Select value={kategoriId} onChange={(e) => setKategoriId(e.target.value)}>
+                  <option value="">Pilih kategori</option>
+                  {kategoriMasuk.map((k) => (
+                    <option key={k.id} value={k.id}>{k.name}</option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            <Field label="Dompet">
+              <Select value={akunId} onChange={(e) => setAkunId(e.target.value)}>
                 {fund.accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} (
-                    {formatUang(fund.saldoPerAkun.get(a.id) ?? 0)})
-                  </option>
+                  <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </Select>
             </Field>
           </div>
         )}
+
+        <datalist id="kategori-keluar-tersimpan">
+          {kategoriKeluar.map((k) => (
+            <option key={k.id} value={k.name} />
+          ))}
+        </datalist>
 
         <Field label="Catatan (opsional)">
           <Input
@@ -784,31 +858,21 @@ function FormTransaksi({
         </Field>
 
         {jumlahStr ? (
-          <div className="rounded-xl border border-white/[0.06] bg-slate-900/50 px-3.5 py-2">
-            <p className="tnum text-xs text-slate-400">
-              Pratinjau nominal:{" "}
-              <b className="font-bold text-emerald-400">
-                {formatUang(parseRp(jumlahStr))}
-              </b>
+          <div className="rounded-xl bg-slate-50 px-3.5 py-2">
+            <p className="tnum text-xs text-slate-500">
+              Nominal: <b className="font-bold text-emerald-700">{formatUang(parseRp(jumlahStr))}</b>
             </p>
           </div>
         ) : null}
 
         {galat && parseRp(jumlahStr) ? (
-          <div
-            role="alert"
-            className="rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-xs font-semibold text-rose-300"
-          >
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
             {galat}
           </div>
         ) : null}
 
         <Tombol type="submit" penuh disabled={simpan}>
-          {simpan
-            ? "Menyimpan…"
-            : editData
-              ? "Simpan perubahan"
-              : "Simpan Transaksi"}
+          {simpan ? "Menyimpan…" : editData ? "Simpan perubahan" : "Simpan transaksi"}
         </Tombol>
       </form>
     </Modal>
@@ -816,7 +880,7 @@ function FormTransaksi({
 }
 
 // ==========================================================
-// MODAL FORM TRANSAKSI RUTIN & BERULANG
+// MODAL FORM TRANSAKSI RUTIN
 // ==========================================================
 function ModalFormRutin({
   item,
@@ -829,19 +893,11 @@ function ModalFormRutin({
 
   const [nama, setNama] = useState(item?.nama ?? "");
   const [tipe, setTipe] = useState<TipeTransaksi>(item?.tipe ?? "expense");
-  const [jumlahStr, setJumlahStr] = useState(
-    item ? formatRibuan(item.jumlah) : ""
-  );
-  const [frekuensi, setFrekuensi] = useState<FrekuensiRutin>(
-    item?.frekuensi ?? "bulanan"
-  );
-  const [tanggalJatuhTempo, setTanggalJatuhTempo] = useState<number>(
-    item?.tanggalJatuhTempo ?? 5
-  );
+  const [jumlahStr, setJumlahStr] = useState(item ? formatRibuan(item.jumlah) : "");
+  const [frekuensi, setFrekuensi] = useState<FrekuensiRutin>(item?.frekuensi ?? "bulanan");
+  const [tanggalJatuhTempo, setTanggalJatuhTempo] = useState<number>(item?.tanggalJatuhTempo ?? 5);
   const [kategoriId, setKategoriId] = useState(item?.kategoriId ?? "");
-  const [akunId, setAkunId] = useState(
-    item?.akunId ?? fund.accounts[0]?.id ?? ""
-  );
+  const [akunId, setAkunId] = useState(item?.akunId ?? fund.accounts[0]?.id ?? "");
   const [catatan, setCatatan] = useState(item?.catatan ?? "");
   const [galat, setGalat] = useState("");
 
@@ -865,7 +921,7 @@ function ModalFormRutin({
       return;
     }
     if (!akunId) {
-      setGalat("Pilih akun dompet.");
+      setGalat("Pilih dompet.");
       return;
     }
 
@@ -901,17 +957,16 @@ function ModalFormRutin({
 
   return (
     <Modal
-      judul={item ? `Ubah Tagihan ${item.nama}` : "Tambah Langganan & Tagihan Rutin"}
+      judul={item ? `Ubah tagihan ${item.nama}` : "Tambah tagihan rutin"}
       onTutup={onTutup}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {galat && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-xs font-semibold text-rose-300">
+        {galat ? (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
             {galat}
           </div>
-        )}
+        ) : null}
 
-        {/* Segmented Tipe */}
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -919,13 +974,13 @@ function ModalFormRutin({
               setTipe("expense");
               setKategoriId("");
             }}
-            className={`min-h-[40px] rounded-xl border p-2 text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-[44px] cursor-pointer rounded-xl border p-2 text-xs font-semibold transition-colors ${
               tipe === "expense"
-                ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
-                : "border-white/10 bg-slate-900/40 text-slate-400 hover:border-white/20"
+                ? "border-rose-200 bg-rose-50 text-rose-700"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
-            − Pengeluaran Rutin (Langganan/Tagihan)
+            Pengeluaran rutin
           </button>
           <button
             type="button"
@@ -933,40 +988,31 @@ function ModalFormRutin({
               setTipe("income");
               setKategoriId("");
             }}
-            className={`min-h-[40px] rounded-xl border p-2 text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-[44px] cursor-pointer rounded-xl border p-2 text-xs font-semibold transition-colors ${
               tipe === "income"
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                : "border-white/10 bg-slate-900/40 text-slate-400 hover:border-white/20"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
-            + Pemasukan Rutin (Gaji/Dividen)
+            Pemasukan rutin
           </button>
         </div>
 
-        {/* Nama Tagihan */}
-        <Field label="Nama Langganan / Tagihan">
+        <Field label="Nama langganan / tagihan">
           <Input
             value={nama}
             onChange={(e) => setNama(e.target.value)}
-            placeholder="cth: Netflix Premium, Wi-Fi Indihome, BPJS, Kosan"
+            placeholder="cth: Netflix, Wi-Fi, BPJS, gaji bulanan"
             maxLength={60}
           />
         </Field>
 
-        {/* Nominal & Frekuensi */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Nominal (Rp)">
-            <InputRupiah
-              placeholder="0"
-              value={jumlahStr}
-              onChange={(e) => setJumlahStr(e.target.value)}
-            />
+            <InputRupiah placeholder="0" value={jumlahStr} onChange={(e) => setJumlahStr(e.target.value)} />
           </Field>
           <Field label="Frekuensi">
-            <Select
-              value={frekuensi}
-              onChange={(e) => setFrekuensi(e.target.value as FrekuensiRutin)}
-            >
+            <Select value={frekuensi} onChange={(e) => setFrekuensi(e.target.value as FrekuensiRutin)}>
               <option value="bulanan">Bulanan</option>
               <option value="mingguan">Mingguan</option>
               <option value="harian">Harian</option>
@@ -975,9 +1021,8 @@ function ModalFormRutin({
           </Field>
         </div>
 
-        {/* Tanggal Jatuh Tempo */}
-        {frekuensi === "bulanan" && (
-          <Field label="Tanggal Jatuh Tempo Tiap Bulan (Hari ke- 1 s/d 31)">
+        {frekuensi === "bulanan" ? (
+          <Field label="Tanggal jatuh tempo (1–31)">
             <Input
               type="number"
               min={1}
@@ -986,53 +1031,37 @@ function ModalFormRutin({
               onChange={(e) => setTanggalJatuhTempo(Number(e.target.value))}
             />
           </Field>
-        )}
+        ) : null}
 
-        {/* Kategori & Akun */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Kategori">
-            <Select
-              value={kategoriId}
-              onChange={(e) => setKategoriId(e.target.value)}
-            >
-              <option value="">— pilih kategori —</option>
+            <Select value={kategoriId} onChange={(e) => setKategoriId(e.target.value)}>
+              <option value="">Pilih kategori</option>
               {katTampil.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name}
-                </option>
+                <option key={k.id} value={k.id}>{k.name}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Akun Default">
-            <Select
-              value={akunId}
-              onChange={(e) => setAkunId(e.target.value)}
-            >
+          <Field label="Dompet default">
+            <Select value={akunId} onChange={(e) => setAkunId(e.target.value)}>
               {fund.accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
+                <option key={a.id} value={a.id}>{a.name}</option>
               ))}
             </Select>
           </Field>
         </div>
 
-        {/* Catatan */}
-        <Field label="Catatan (Opsional)">
+        <Field label="Catatan (opsional)">
           <Input
             value={catatan}
             onChange={(e) => setCatatan(e.target.value)}
-            placeholder="cth: Pembayaran otomatis tiap tanggal 25"
+            placeholder="cth: pembayaran otomatis tanggal 25"
           />
         </Field>
 
-        <div className="mt-5 flex gap-2 justify-end">
-          <Tombol varian="kedua" type="button" onClick={onTutup}>
-            Batal
-          </Tombol>
-          <Tombol type="submit">
-            <ICheck size={16} /> Simpan Tagihan
-          </Tombol>
+        <div className="flex justify-end gap-2 pt-1">
+          <Tombol varian="kedua" type="button" onClick={onTutup}>Batal</Tombol>
+          <Tombol type="submit"><ICheck size={16} /> Simpan tagihan</Tombol>
         </div>
       </form>
     </Modal>

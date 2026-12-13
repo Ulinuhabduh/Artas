@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useFund } from "@/hooks/useFund";
 import { Card, JudulHalaman, Kosong, Tombol } from "@/components/ui";
-import { IDownload, IBar } from "@/components/icons";
+import { IDownload } from "@/components/icons";
 import { GrafikBar, GrafikDonat } from "@/components/Charts";
 import { bulanDariTanggal, bulanIni, daftarBulanTerakhir, formatBulan } from "@/lib/format";
 import { exportCSVRingkasan, exportCSVTransaksi } from "@/lib/backup";
@@ -48,8 +48,8 @@ export default function LaporanPage() {
   return (
     <div>
       <JudulHalaman
-        judul="Laporan Keuangan"
-        sub={`Rincian per kategori • ${formatBulan(bulan)} dan tren 6 bulan`}
+        judul="Laporan"
+        sub={`Analisis keuangan • ${formatBulan(bulan)}`}
         aksi={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             <input
@@ -57,100 +57,104 @@ export default function LaporanPage() {
               value={bulan}
               aria-label="Pilih bulan"
               onChange={(e) => e.target.value && setBulan(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2 text-base text-slate-100 outline-none transition-all duration-200 hover:border-white/20 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 sm:w-auto sm:text-sm"
+              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-900 outline-none transition-colors hover:border-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 sm:w-auto sm:text-sm"
             />
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-              <Tombol varian="kedua" kecil onClick={() => exportCSVTransaksi(bulan)}><IDownload size={16} /> CSV Bulan</Tombol>
-              <Tombol varian="kedua" kecil onClick={() => exportCSVRingkasan()}><IDownload size={16} /> CSV Semua</Tombol>
+            <div className="grid grid-cols-2 gap-2">
+              <Tombol varian="kedua" kecil onClick={() => exportCSVTransaksi(bulan)}>
+                <IDownload size={15} /> CSV bulan
+              </Tombol>
+              <Tombol varian="kedua" kecil onClick={() => exportCSVRingkasan()}>
+                <IDownload size={15} /> CSV semua
+              </Tombol>
             </div>
           </div>
         }
       />
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
-        <Card indeks={0} className="!p-3 sm:!p-5">
-          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Pemasukan</p>
-          <p className="tnum mt-1 font-display text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight text-emerald-400 truncate">{formatUang(ringkas.masuk)}</p>
-        </Card>
-        <Card indeks={1} className="!p-3 sm:!p-5">
-          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Pengeluaran</p>
-          <p className="tnum mt-1 font-display text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight text-rose-400 truncate">{formatUang(ringkas.keluar)}</p>
-        </Card>
-        <Card indeks={2} className="!p-3 sm:!p-5">
-          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">Selisih</p>
-          <p className={`tnum mt-1 font-display text-sm sm:text-2xl lg:text-3xl font-bold tracking-tight truncate ${ringkas.selisih >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-            {formatUang(ringkas.selisih)}
-          </p>
-          <p className="tnum mt-0.5 text-[10px] sm:text-xs text-slate-400 font-medium truncate">
-            Tabungan: <span className="font-bold text-slate-200">{ringkas.masuk > 0 ? `${Math.round((ringkas.selisih / ringkas.masuk) * 100)}%` : "—"}</span>
-          </p>
-        </Card>
-      </div>
+      <Card indeks={0}>
+        <div className="grid grid-cols-3 gap-3 sm:gap-6">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pemasukan</p>
+            <p className="tnum mt-1 truncate font-display text-base font-bold text-emerald-700 sm:text-2xl">{formatUang(ringkas.masuk)}</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pengeluaran</p>
+            <p className="tnum mt-1 truncate font-display text-base font-bold text-rose-600 sm:text-2xl">{formatUang(ringkas.keluar)}</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Selisih</p>
+            <p className={`tnum mt-1 truncate font-display text-base font-bold sm:text-2xl ${ringkas.selisih >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
+              {formatUang(ringkas.selisih)}
+            </p>
+            <p className="tnum mt-0.5 text-[10px] text-slate-500 sm:text-xs">
+              {ringkas.masuk > 0 ? `${Math.round((ringkas.selisih / ringkas.masuk) * 100)}% dari pemasukan` : "—"}
+            </p>
+          </div>
+        </div>
+      </Card>
 
-      <div className="mt-3.5 sm:mt-4 grid gap-3 sm:gap-3.5 lg:grid-cols-2">
-        <Card indeks={3}>
-          <h3 className="mb-3 font-display text-sm sm:text-base font-bold text-white">Komposisi pengeluaran</h3>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Card indeks={1}>
+          <h2 className="mb-3 font-display text-base font-bold text-slate-900">Komposisi pengeluaran</h2>
           {donat.length ? <GrafikDonat data={donat} /> : <Kosong teks="Belum ada pengeluaran bulan ini." />}
         </Card>
-        <Card indeks={4}>
-          <h3 className="mb-3 font-display text-sm sm:text-base font-bold text-white">Tren arus kas 6 bulan</h3>
+        <Card indeks={2}>
+          <h2 className="mb-3 font-display text-base font-bold text-slate-900">Tren arus kas 6 bulan</h2>
           <GrafikBar data={bar} />
         </Card>
       </div>
 
-      <Card className="mt-3.5 sm:mt-4 !p-3 sm:!p-5" indeks={5}>
-        <h3 className="mb-3 font-display text-sm sm:text-base font-bold text-white">Rincian per kategori — {formatBulan(bulan)}</h3>
+      <Card className="mt-4" indeks={3}>
+        <h2 className="mb-3 font-display text-base font-bold text-slate-900">Rincian per kategori</h2>
         {perKategori.length === 0 ? (
-          <Kosong ikon={<IBar size={32} />} teks="Belum ada transaksi di bulan ini." />
+          <Kosong teks="Belum ada transaksi di bulan ini." />
         ) : (
           <>
-            {/* Mobile list view (clean, no horizontal scroll) */}
-            <div className="grid divide-y divide-white/[0.06] sm:hidden">
+            <div className="grid divide-y divide-slate-100 sm:hidden">
               {perKategori.map((d) => {
                 const bersih = d.masuk - d.keluar;
                 return (
                   <div key={d.nama} className="py-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-2 text-sm font-bold text-white truncate">
+                      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-800">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: d.warna }} />
                         <span className="truncate">{d.nama}</span>
                       </span>
-                      <span className={`tnum text-xs font-bold shrink-0 ${bersih >= 0 ? "text-emerald-300" : "text-rose-400"}`}>
-                        Net: {formatUang(bersih)}
+                      <span className={`tnum shrink-0 text-xs font-bold ${bersih >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
+                        {formatUang(bersih)}
                       </span>
                     </div>
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400 pl-4.5">
-                      <span className="tnum">Masuk: <b className="font-semibold text-emerald-400">{d.masuk ? formatUang(d.masuk) : "—"}</b></span>
-                      <span className="tnum">Keluar: <b className="font-semibold text-rose-400">{d.keluar ? formatUang(d.keluar) : "—"}</b></span>
+                    <div className="mt-1 flex items-center justify-between pl-4.5 text-[11px] text-slate-500">
+                      <span className="tnum">Masuk: <b className="font-semibold text-emerald-700">{d.masuk ? formatUang(d.masuk) : "—"}</b></span>
+                      <span className="tnum">Keluar: <b className="font-semibold text-rose-600">{d.keluar ? formatUang(d.keluar) : "—"}</b></span>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Desktop table view */}
             <div className="hidden overflow-x-auto sm:block">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-white/[0.08] text-left text-xs uppercase tracking-wider text-slate-400">
+                  <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wider text-slate-500">
                     <th className="pb-3 pr-3 font-semibold">Kategori</th>
                     <th className="pb-3 pr-3 text-right font-semibold">Pemasukan</th>
                     <th className="pb-3 pr-3 text-right font-semibold">Pengeluaran</th>
-                    <th className="pb-3 text-right font-semibold">Selisih Bersih</th>
+                    <th className="pb-3 text-right font-semibold">Selisih</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-slate-100">
                   {perKategori.map((d) => {
                     const bersih = d.masuk - d.keluar;
                     return (
-                      <tr key={d.nama} className="transition-colors hover:bg-white/[0.02]">
-                        <td className="py-3 pr-3 font-semibold text-slate-100 flex items-center gap-2">
+                      <tr key={d.nama} className="transition-colors hover:bg-slate-50">
+                        <td className="flex items-center gap-2 py-3 pr-3 font-semibold text-slate-800">
                           <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.warna }} />
                           {d.nama}
                         </td>
-                        <td className="tnum py-3 pr-3 text-right font-medium text-emerald-400">{d.masuk ? formatUang(d.masuk) : "—"}</td>
-                        <td className="tnum py-3 pr-3 text-right font-medium text-rose-400">{d.keluar ? formatUang(d.keluar) : "—"}</td>
-                        <td className={`tnum py-3 text-right font-bold ${bersih >= 0 ? "text-emerald-300" : "text-rose-400"}`}>
+                        <td className="tnum py-3 pr-3 text-right font-medium text-emerald-700">{d.masuk ? formatUang(d.masuk) : "—"}</td>
+                        <td className="tnum py-3 pr-3 text-right font-medium text-rose-600">{d.keluar ? formatUang(d.keluar) : "—"}</td>
+                        <td className={`tnum py-3 text-right font-bold ${bersih >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
                           {formatUang(bersih)}
                         </td>
                       </tr>
@@ -164,15 +168,15 @@ export default function LaporanPage() {
       </Card>
 
       {topKeluar.length > 0 ? (
-        <Card className="mt-4 border-emerald-500/25 bg-gradient-to-br from-[#192134] to-emerald-950/20" indeks={6}>
-          <h3 className="mb-2 font-display text-base font-bold text-white">Wawasan Cepat Keuangan</h3>
-          <p className="text-sm leading-relaxed text-slate-300">
-            Pengeluaran terbesar di bulan ini berada pada kategori <b className="text-white font-bold">{topKeluar[0].nama}</b> ({formatUang(topKeluar[0].keluar)}).
+        <Card className="mt-4 !border-emerald-100 !bg-emerald-50/60" indeks={4}>
+          <h2 className="font-display text-base font-bold text-slate-900">Ringkasan bulan ini</h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+            Pengeluaran terbesar ada di kategori <b className="font-semibold text-slate-900">{topKeluar[0].nama}</b> ({formatUang(topKeluar[0].keluar)}).
             {ringkas.masuk > 0 && ringkas.selisih < 0
-              ? " Peringatan arus kas: bulan ini pengeluaranmu lebih besar dari pemasukan. Evaluasi kategori terbesar dan sesuaikan batas anggaranmu."
+              ? " Pengeluaranmu lebih besar dari pemasukan. Evaluasi kategori terbesar bulan ini."
               : ringkas.masuk > 0 && ringkas.selisih / ringkas.masuk < 0.1
-                ? " Tingkat tabunganmu di bawah 10%. Pertimbangkan untuk menyisihkan target tabungan di awal bulan."
-                : " Arus kasmu dalam kondisi sehat dengan sisa saldo positif. Pertahankan kebiasaan baik ini!"}
+                ? " Sisihkan tabungan di awal bulan agar lebih konsisten."
+                : " Arus kasmu positif. Pertahankan kebiasaan baik ini."}
           </p>
         </Card>
       ) : null}

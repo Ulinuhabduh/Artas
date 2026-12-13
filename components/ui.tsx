@@ -13,7 +13,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`anim-item rounded-2xl border border-white/[0.08] bg-[#192134]/75 p-3.5 shadow-[var(--shadow-card)] backdrop-blur-xl transition-all duration-200 hover:border-white/[0.14] hover:shadow-[var(--shadow-pop)] sm:p-5 text-slate-100 ${className}`}
+      className={`anim-item rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-[var(--shadow-card)] sm:p-5 ${className}`}
       style={{ ["--i" as string]: indeks }}
     >
       {children}
@@ -31,12 +31,12 @@ export function JudulHalaman({
   aksi?: ReactNode;
 }) {
   return (
-    <div className="mb-4 sm:mb-6 flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="font-display text-xl font-bold tracking-tight text-white sm:text-3xl">{judul}</h1>
-        {sub ? <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm font-medium text-slate-400">{sub}</p> : null}
+    <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{judul}</h1>
+        {sub ? <p className="mt-1 text-sm text-slate-500">{sub}</p> : null}
       </div>
-      {aksi ? <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">{aksi}</div> : null}
+      {aksi ? <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{aksi}</div> : null}
     </div>
   );
 }
@@ -61,16 +61,16 @@ export function Tombol({
   ariaLabel?: string;
 }) {
   const base =
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 select-none";
-  const uk = kecil ? "min-h-[38px] px-3.5 py-1.5 text-xs" : "min-h-[44px] px-4 py-2.5 text-sm";
+    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 select-none";
+  const uk = kecil ? "min-h-[38px] px-3 py-1.5 text-xs" : "min-h-[44px] px-4 py-2.5 text-sm";
   const varianCls =
     varian === "utama"
-      ? "bg-gradient-to-r from-emerald-500 to-emerald-600 font-bold text-slate-950 shadow-[0_2px_12px_rgba(16,185,129,0.25)] hover:from-emerald-400 hover:to-emerald-500 hover:shadow-[0_4px_20px_rgba(16,185,129,0.35)] hover:-translate-y-0.5"
+      ? "bg-emerald-700 text-white shadow-sm hover:bg-emerald-800"
       : varian === "kedua"
-        ? "border border-white/10 bg-slate-800/80 text-emerald-300 hover:border-emerald-500/30 hover:bg-slate-700/80 hover:text-emerald-200"
+        ? "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900"
         : varian === "bahaya"
-          ? "border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 hover:text-rose-200"
-          : "text-slate-300 hover:bg-white/[0.07] hover:text-white";
+          ? "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900";
   return (
     <button
       type={type}
@@ -98,17 +98,17 @@ export function TombolIkon({
 }) {
   const cls =
     varian === "bahaya"
-      ? "text-rose-400 hover:bg-rose-500/15 hover:text-rose-300"
+      ? "text-slate-400 hover:bg-rose-50 hover:text-rose-600"
       : varian === "sukses"
-        ? "text-emerald-400 hover:bg-emerald-500/15 hover:text-emerald-300"
-        : "text-slate-400 hover:bg-white/[0.07] hover:text-white";
+        ? "text-slate-400 hover:bg-emerald-50 hover:text-emerald-700"
+        : "text-slate-400 hover:bg-slate-100 hover:text-slate-700";
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl transition-all duration-200 active:scale-[0.96] ${cls}`}
+      className={`inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl transition-colors duration-200 ${cls}`}
     >
       {children}
     </button>
@@ -128,11 +128,11 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold text-slate-300">{label}</span>
+      <span className="mb-1.5 block text-xs font-semibold text-slate-600">{label}</span>
       {children}
-      {petunjuk && !error ? <span className="mt-1.5 block text-xs text-slate-400">{petunjuk}</span> : null}
+      {petunjuk && !error ? <span className="mt-1.5 block text-xs text-slate-500">{petunjuk}</span> : null}
       {error ? (
-        <span role="alert" className="mt-1.5 block text-xs font-semibold text-rose-400">
+        <span role="alert" className="mt-1.5 block text-xs font-semibold text-rose-600">
           {error}
         </span>
       ) : null}
@@ -141,7 +141,7 @@ export function Field({
 }
 
 const inputCls =
-  "min-h-[44px] w-full max-w-full min-w-0 appearance-none rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2.5 text-base text-slate-100 placeholder:text-slate-500 outline-none transition-all duration-200 hover:border-white/20 focus:border-emerald-500 focus:bg-slate-950/90 focus:ring-2 focus:ring-emerald-500/20 sm:text-sm";
+  "min-h-[44px] w-full max-w-full min-w-0 appearance-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-500 outline-none transition-colors duration-200 hover:border-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 sm:text-sm";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputCls} ${props.className ?? ""}`} />;
@@ -230,7 +230,7 @@ export function InputRupiah({
 
   return (
     <div className="relative flex w-full items-center">
-      <span className="pointer-events-none absolute left-3.5 text-xs font-bold text-slate-400 select-none">
+      <span className="pointer-events-none absolute left-3.5 text-xs font-bold text-slate-500 select-none">
         Rp
       </span>
       <input
@@ -241,24 +241,22 @@ export function InputRupiah({
         value={value}
         onChange={handleChange}
         placeholder={placeholder}
-        className={`${inputCls} pl-10 tnum font-semibold ${error ? "border-rose-500/50 focus:border-rose-500" : ""} ${className}`}
+        className={`${inputCls} pl-10 tnum font-semibold ${error ? "border-rose-400 focus:border-rose-500" : ""} ${className}`}
       />
     </div>
   );
 }
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select {...props} className={`${inputCls} ${props.className ?? ""} cursor-pointer [&>option]:bg-[#192134] [&>option]:text-slate-100`} />
-  );
+  return <select {...props} className={`${inputCls} cursor-pointer ${props.className ?? ""}`} />;
 }
 
 export function Progress({ persen, label }: { persen: number; label?: string }) {
   const p = Math.max(0, Math.min(100, persen));
-  const warna = p >= 100 ? "bg-rose-500" : p >= 80 ? "bg-amber-400" : "bg-emerald-400";
+  const warna = p >= 100 ? "bg-rose-500" : p >= 80 ? "bg-amber-500" : "bg-emerald-500";
   return (
     <div
-      className="h-2.5 w-full overflow-hidden rounded-full border border-white/5 bg-slate-900/80"
+      className="h-2 w-full overflow-hidden rounded-full bg-slate-100"
       role="progressbar"
       aria-valuenow={Math.round(p)}
       aria-valuemin={0}
@@ -296,21 +294,21 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onTutup}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={judul}
-        className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-white/10 bg-[#192134]/95 p-4 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-slate-100 shadow-[var(--shadow-pop)] backdrop-blur-2xl sm:rounded-3xl sm:p-6"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-4 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-slate-900 shadow-[var(--shadow-pop)] sm:rounded-2xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile bottom sheet drag indicator */}
-        <div className="mx-auto -mt-1 mb-3 h-1.5 w-12 rounded-full bg-white/20 sm:hidden" aria-hidden="true" />
-        
-        <div className="mb-3.5 flex items-center justify-between border-b border-white/[0.08] pb-3">
-          <h2 className="font-display text-base font-bold tracking-tight text-white sm:text-lg">{judul}</h2>
+        <div className="mx-auto -mt-1 mb-3 h-1.5 w-12 rounded-full bg-slate-200 sm:hidden" aria-hidden="true" />
+
+        <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+          <h2 className="font-display text-base font-bold tracking-tight text-slate-900 sm:text-lg">{judul}</h2>
           <TombolIkon label="Tutup dialog" onClick={onTutup}>
             <IX size={20} />
           </TombolIkon>
@@ -331,9 +329,9 @@ export function Kosong({
   aksi?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-dashed border-white/10 bg-slate-900/40 px-4 py-12 text-center">
-      {ikon ? <span className="text-emerald-400/80">{ikon}</span> : null}
-      <p className="max-w-xs text-sm font-medium text-slate-400">{teks}</p>
+    <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-10 text-center">
+      {ikon ? <span className="text-emerald-600">{ikon}</span> : null}
+      <p className="max-w-xs text-sm text-slate-500">{teks}</p>
       {aksi ? <div className="mt-2">{aksi}</div> : null}
     </div>
   );

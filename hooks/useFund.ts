@@ -330,11 +330,12 @@ export function useFund() {
     await deleteAccountFromCloud(id);
   }
 
-  async function tambahKategori(d: Omit<Kategori, "id">) {
+  async function tambahKategori(d: Omit<Kategori, "id">): Promise<Kategori> {
     const item: Kategori = { ...d, id: uid("kat-") };
     await db.categories.add(item);
     beriTahuBerubah();
     void pushCategory(item);
+    return item;
   }
   async function hapusKategori(id: string) {
     const dipakai =

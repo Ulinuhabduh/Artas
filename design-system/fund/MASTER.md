@@ -1,213 +1,155 @@
-# Design System Master File
+# Artas Design System
 
-> **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.
-> If that file exists, its rules **override** this Master file.
-> If not, strictly follow the rules below.
+**Project:** Artas — keuangan personal lokal
+**Arah desain:** bersih, cerah, tenang, mudah dipindai.
 
----
-
-**Project:** FUNd
-**Generated:** 2026-09-07 18:32:19
-**Category:** Personal Finance Tracker
+Dokumen ini adalah sumber kebenaran untuk tampilan aplikasi. Jaga konsistensi
+warna, tipografi, jarak, dan komponen saat menambah halaman baru.
 
 ---
 
-## Global Rules
+## 1. Prinsip
 
-### Color Palette
+1. **Satu aksi utama per layar.** Tombol utama selalu jelas; aksi lain memakai
+   gaya sekunder.
+2. **Permukaan terang, bukan kaca.** Kartu putih di atas kanvas abu-biru muda.
+   Hindari glassmorphism, glow, dan gradient gelap.
+3. **Hierarki lewat ukuran dan warna, bukan dekorasi.** Angka penting besar;
+   label kecil dan tenang.
+4. **Navigasi ringkas.** Satu dock mengambang di tengah bawah untuk semua
+   ukuran layar: Dasbor, Transaksi, Catat, Dompet, Lainnya. Fitur rencana dan
+   analisis ada di halaman Lainnya.
+5. **Satu tempat untuk satu tugas.** Dompet dikelola di halaman Dompet;
+   pengaturan tidak menduplikasi form yang sama.
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#1E40AF` | `--color-primary` |
-| On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#3B82F6` | `--color-secondary` |
-| On Secondary | `#000000` | `--color-on-secondary` |
-| Accent/CTA | `#059669` | `--color-accent` |
-| On Accent/CTA | `#000000` | `--color-on-accent` |
-| Background | `#0F172A` | `--color-background` |
-| Foreground | `#FFFFFF` | `--color-foreground` |
-| Card | `#192134` | `--color-card` |
-| Card Foreground | `#FFFFFF` | `--color-card-foreground` |
-| Muted | `#101A34` | `--color-muted` |
-| Muted Foreground | `#94A3B8` | `--color-muted-foreground` |
-| Border | `rgba(255,255,255,0.08)` | `--color-border` |
-| Destructive | `#DC2626` | `--color-destructive` |
-| On Destructive | `#FFFFFF` | `--color-on-destructive` |
-| Ring | `#FFFFFF` | `--color-ring` |
+---
 
-**Color Notes:** Trust blue + profit green on dark
+## 2. Palet
 
-### Typography
+| Peran | Hex | Pemakaian |
+|-------|-----|-----------|
+| Kanvas | `#F6F8FB` | Latar halaman |
+| Permukaan | `#FFFFFF` | Kartu, input, modal |
+| Garis | `#E5EAF1` / `slate-200` | Border kartu dan pemisah |
+| Teks utama | `#0F172A` / `slate-900` | Judul, angka saldo |
+| Teks isi | `#334155` / `slate-700` | Isi kartu, label aktif |
+| Teks redup | `#64748B` / `slate-500` | Keterangan, placeholder |
+| Brand | `#047857` / `emerald-700` | Tombol utama, tautan, fokus |
+| Brand lembut | `#ECFDF5` / `emerald-50` | Sorotan, state aktif |
+| Pemasukan | `#047857` | Angka masuk |
+| Pengeluaran | `#E11D48` / `rose-600` | Angka keluar, peringatan |
+| Peringatan | `#B45309` / `amber-700` | Batas anggaran, tagihan |
+| Informasi | `#2563EB` / `blue-600` | Transfer, status netral |
 
-- **Heading Font:** Lexend
-- **Body Font:** Source Sans 3
-- **Mood:** corporate, trustworthy, accessible, readable, professional, clean
-- **Google Fonts:** [Lexend + Source Sans 3](https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap)
+**Kontras:** teks isi minimal `slate-500` di atas putih. Jangan memakai
+`slate-400` untuk teks yang perlu dibaca. Ikon dekoratif boleh lebih redup.
 
-**CSS Import:**
-```css
-@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap');
+---
+
+## 3. Tipografi
+
+- **Heading:** Lexend (`--font-display`)
+- **Body:** Source Sans 3 (`--font-sans`)
+- Judul halaman: 24px mobile / 30px desktop, bold, `tracking-tight`.
+- Judul kartu: 16px bold.
+- Isi: 14–16px. Label kecil: 10–12px semibold, uppercase hanya untuk label
+  pendek (mis. “TOTAL SALDO”).
+- Angka uang: gunakan kelas `.tnum` (tabular numbers).
+
+---
+
+## 4. Spacing & Radius
+
+- Kelipatan 4px. Padding kartu: 16px mobile, 20px desktop.
+- Jarak antar kartu: 16px; antar section: 20–24px.
+- Radius: kartu `rounded-2xl` (16px), input/tombol `rounded-xl` (12px).
+- Shadow kartu: `0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.03)`.
+- Efek hover: perubahan warna/border 150–200ms. Hindari translate/scale yang
+  menggeser layout.
+
+---
+
+## 5. Komponen
+
+### Kartu
+```html
+<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+```
+Kartu berwarna hanya untuk status (emerald/rose/amber) dan memakai border serta
+latar lembut. Jangan memakai gradient gelap.
+
+### Tombol
+- **Utama:** `bg-emerald-700 text-white hover:bg-emerald-800`.
+- **Sekunder:** `border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`.
+- **Bahaya:** `border border-rose-200 bg-rose-50 text-rose-700`.
+- **Hantu:** teks `slate-600`, hover `bg-slate-100`.
+- Tinggi minimal 44px (38px untuk tombol kecil). Semua clickable memakai
+  `cursor-pointer` dan state fokus yang terlihat.
+
+### Input
+```html
+<input class="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5
+              text-slate-900 placeholder:text-slate-500
+              focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15">
 ```
 
-### Spacing Variables
+### Modal
+- Overlay `bg-slate-900/40 backdrop-blur-sm`.
+- Panel putih `rounded-2xl`, bottom sheet di mobile, maksimal 90dvh.
+- Escape menutup; fokus awal di dalam dialog.
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--space-xs` | `4px` / `0.25rem` | Tight gaps |
-| `--space-sm` | `8px` / `0.5rem` | Icon gaps, inline spacing |
-| `--space-md` | `16px` / `1rem` | Standard padding |
-| `--space-lg` | `24px` / `1.5rem` | Section padding |
-| `--space-xl` | `32px` / `2rem` | Large gaps |
-| `--space-2xl` | `48px` / `3rem` | Section margins |
-| `--space-3xl` | `64px` / `4rem` | Hero padding |
+### Progress
+- Track `bg-slate-100`, tinggi 8px, rounded-full.
+- Isi: emerald (<80%), amber (80–99%), rose (≥100%).
+- Selalu beri `aria-label` dan nilai sekarang.
 
-### Shadow Depths
-
-| Level | Value | Usage |
-|-------|-------|-------|
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | Subtle lift |
-| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.1)` | Cards, buttons |
-| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)` | Modals, dropdowns |
-| `--shadow-xl` | `0 20px 25px rgba(0,0,0,0.15)` | Hero images, featured cards |
+### Navigasi
+- Header atas hanya berisi logo dan tombol privasi.
+- Dock mengambang `fixed bottom-0` di tengah, lebar maksimal 440px, lima slot:
+  Dasbor, Transaksi, Catat, Dompet, Lainnya.
+- Item aktif: latar `emerald-50`, teks/ikon `emerald-700`. Halaman sekunder
+  (Anggaran, Target, Utang, Laporan, Pengaturan) mengaktifkan “Lainnya”.
+- Sisa ruang bawah halaman minimal 7.5rem agar dock tidak menutupi konten.
 
 ---
 
-## Component Specs
+## 6. Pola Halaman
 
-### Buttons
-
-```css
-/* Primary Button */
-.btn-primary {
-  background: #059669;
-  color: white;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-
-.btn-primary:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-}
-
-/* Secondary Button */
-.btn-secondary {
-  background: transparent;
-  color: #1E40AF;
-  border: 2px solid #1E40AF;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-```
-
-### Cards
-
-```css
-.card {
-  background: #0F172A;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: var(--shadow-md);
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-
-.card:hover {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
-}
-```
-
-### Inputs
-
-```css
-.input {
-  padding: 12px 16px;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  font-size: 16px;
-  transition: border-color 200ms ease;
-}
-
-.input:focus {
-  border-color: #1E40AF;
-  outline: none;
-  box-shadow: 0 0 0 3px #1E40AF20;
-}
-```
-
-### Modals
-
-```css
-.modal-overlay {
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-}
-
-.modal {
-  background: white;
-  border-radius: 16px;
-  padding: 32px;
-  box-shadow: var(--shadow-xl);
-  max-width: 500px;
-  width: 90%;
-}
-```
+- **Dasbor:** total saldo + ringkasan bulan, anggaran, transaksi terbaru, lalu
+  pengingat utang. Tidak menampilkan chart atau daftar dompet penuh.
+- **Transaksi:** satu tombol catat; pencarian selalu terlihat; filter
+  kategori/dompet di balik tombol Filter; kategori tampil sebagai kartu dalam
+  grid 2 kolom di layar lebar (1 kolom di mobile), lengkap dengan jumlah dan
+  total tiap kategori.
+- **Dompet:** total saldo + rincian jenis, lalu daftar dompet yang ringkas.
+  Mutasi lengkap ada di halaman Transaksi.
+- **Lainnya:** hub untuk Anggaran, Target, Utang, Laporan, Pengaturan.
+- **Pengaturan:** unduh/pulihkan cadangan, kategori, dan sinkronisasi cloud
+  opsional yang bisa dilipat. Pengelolaan dompet ada di halamannya sendiri.
 
 ---
 
-## Style Guidelines
+## 7. Anti-Pola
 
-**Style:** Glassmorphism
-
-**Keywords:** Frosted glass, transparent, blurred background, layered, vibrant background, light source, depth, multi-layer
-
-**Best For:** Modern SaaS, financial dashboards, high-end corporate, lifestyle apps, modal overlays, navigation
-
-**Key Effects:** Backdrop blur (10-20px), subtle border (1px solid rgba white 0.2), light reflection, Z-depth
-
-### Page Pattern
-
-**Pattern Name:** Product Demo + Features
-
-- **Conversion Strategy:** Use an interactive demo only when it explains value better than static media. Provide captions, transcript, visible play/pause controls, and a non-video fallback; do not autoplay under reduced motion. Pause media when offscreen or hidden and keep the final product state available as static content.
-- **CTA Placement:** Video center + CTA right/bottom
-- **Section Order:** Hero > Product video/mockup (center) > Feature breakdown per section > Comparison (optional) > CTA
+- ❌ Glassmorphism gelap, glow neon, gradient berat.
+- ❌ Emoji sebagai ikon; gunakan SVG dari `components/icons.tsx`.
+- ❌ Teks `slate-400` untuk informasi penting di atas putih.
+- ❌ Form duplikat untuk tugas yang sama di dua halaman.
+- ❌ Empat mekanisme navigasi yang saling tumpang tindih.
+- ❌ Animasi/transisi yang menggeser layout atau mengabaikan
+  `prefers-reduced-motion`.
+- ❌ Konten tertutup bottom nav; selalu sisakan padding bawah.
 
 ---
 
-## Anti-Patterns (Do NOT Use)
+## 8. Checklist Sebelum Rilis
 
-- ❌ Pure white backgrounds
-
-### Additional Forbidden Patterns
-
-- ❌ **Emojis as icons** — Use SVG icons (Heroicons, Lucide, Simple Icons)
-- ❌ **Missing cursor:pointer** — All clickable elements must have cursor:pointer
-- ❌ **Layout-shifting hovers** — Avoid scale transforms that shift layout
-- ❌ **Low contrast text** — Maintain 4.5:1 minimum contrast ratio
-- ❌ **Instant state changes** — Always use transitions (150-300ms)
-- ❌ **Invisible focus states** — Focus states must be visible for a11y
-
----
-
-## Pre-Delivery Checklist
-
-Before delivering any UI code, verify:
-
-- [ ] No emojis used as icons (use SVG instead)
-- [ ] All icons from consistent icon set (Heroicons/Lucide)
-- [ ] `cursor-pointer` on all clickable elements
-- [ ] Hover states with smooth transitions (150-300ms)
-- [ ] Light mode: text contrast 4.5:1 minimum
-- [ ] Focus states visible for keyboard navigation
-- [ ] `prefers-reduced-motion` respected
-- [ ] Responsive: 375px, 768px, 1024px, 1440px
-- [ ] No content hidden behind fixed navbars
-- [ ] No horizontal scroll on mobile
+- [ ] Aksi utama jelas dan hanya satu per layar.
+- [ ] Tidak ada horizontal scroll di 375px.
+- [ ] Kontras teks minimal 4.5:1.
+- [ ] Fokus keyboard terlihat di semua kontrol.
+- [ ] Bottom nav tidak menutupi konten terakhir.
+- [ ] Tombol dan tautan memiliki `cursor-pointer`.
+- [ ] Ikon konsisten (SVG, ukuran 16–20px).
+- [ ] `prefers-reduced-motion` dihormati.
+- [ ] `npm run lint` dan `npm run build` lulus.

@@ -8,9 +8,10 @@ Seluruh data tersimpan secara privat di browser (IndexedDB) dan bisa **diunduh s
 - 👛 Akun / dompet (Tunai, Bank, E-Wallet) + kategori custom
 - 📊 Anggaran bulanan per kategori + peringatan 80%/100%
 - 🎯 Target tabungan (nabung / tarik + progres)
-- 📈 Dasbor + Laporan (donat kategori, bar 6 bulan, tabel rincian, wawasan)
+- 📈 Laporan (donat kategori, bar 6 bulan, tabel rincian, wawasan)
 - 💾 Backup JSON (timpa/gabung), Impor JSON bervalidasi, Export CSV
 - 📴 PWA: bisa di-install & dibuka offline
+- 🎨 Tampilan terang yang ringkas dengan dock navigasi mengambang di tengah bawah
 
 ## Jalankan lokal
 ```bash

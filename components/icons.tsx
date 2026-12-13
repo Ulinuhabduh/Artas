@@ -160,6 +160,12 @@ export const ISmartphone = (p: P) => (
 export const IBank = (p: P) => (
   <Svg {...p}><path d="m2 9 10-6 10 6" /><path d="M4 10v9" /><path d="M10 10v9" /><path d="M14 10v9" /><path d="M20 10v9" /><path d="M2 19h20" /><path d="M2 22h20" /></Svg>
 );
+export const IGrid = (p: P) => (
+  <Svg {...p}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></Svg>
+);
+export const IFilter = (p: P) => (
+  <Svg {...p}><path d="M4 5h16l-6 7v6l-4 2v-8z" /></Svg>
+);
 
 /** Kunci ikon kategori -> komponen. Fallback ke IBox bila kunci lama (emoji) terbaca dari backup. */
 const PETA_KAT: Record<string, (p: P) => React.JSX.Element> = {
