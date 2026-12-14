@@ -5,6 +5,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   Legend,
   Pie,
   PieChart,
@@ -12,6 +13,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type LabelProps,
 } from "recharts";
 import { formatRp } from "@/lib/format";
 
@@ -22,6 +24,64 @@ function formatRingkas(n: number): string {
   if (abs >= 1_000_000) return `${(n / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt`;
   if (abs >= 1_000) return `${Math.round(n / 1_000).toLocaleString("id-ID")} rb`;
   return String(Math.round(n));
+}
+
+interface ItemDonat {
+  nama: string;
+  nilai: number;
+  warna: string;
+}
+
+/** Label nama + persentase di luar potongan donat. */
+function LabelDonat({ viewBox, item, total, index = 0 }: LabelProps & { item?: ItemDonat; total: number }) {
+  if (!viewBox || !("cx" in viewBox) || !item) return null;
+  const { cx, cy, outerRadius, startAngle, endAngle } = viewBox;
+  const percent = total > 0 ? item.nilai / total : 0;
+  if (percent < 0.02) return null;
+
+  const midAngle = (startAngle + endAngle) / 2;
+  const rad = -Math.PI / 180;
+  const sin = Math.sin(rad * midAngle);
+  const cos = Math.cos(rad * midAngle);
+  const sx = cx + (outerRadius + 4) * cos;
+  const sy = cy + (outerRadius + 4) * sin;
+  const mx = cx + (outerRadius + 14) * cos;
+  const my = cy + (outerRadius + 14) * sin;
+  const ex = mx + (cos >= 0 ? 1 : -1) * 12;
+
+  // Pisahkan label kecil yang bersebelahan agar tidak bertumpuk.
+  const kecil = percent < 0.06;
+  const dy = kecil ? (Math.floor(index / 2) % 2 === 0 ? -22 : 22) : 0;
+  const ey = my + dy;
+
+  const textAnchor: "start" | "end" = cos >= 0 ? "start" : "end";
+  const dx = cos >= 0 ? 4 : -4;
+  const nama = item.nama.length > 13 ? `${item.nama.slice(0, 12)}…` : item.nama;
+  const persen = (percent * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 });
+  const warna = item.warna;
+
+  return (
+    <g style={{ pointerEvents: "none" }}>
+      <path d={`M${sx},${sy}L${mx},${my}L${ex},${ey}`} stroke={warna} strokeWidth={1} fill="none" />
+      <circle cx={ex} cy={ey} r={2} fill={warna} />
+      <text
+        x={ex + dx}
+        y={ey - 4}
+        textAnchor={textAnchor}
+        style={{ fontSize: 11, fontWeight: 600, fill: "#334155" }}
+      >
+        {nama}
+      </text>
+      <text
+        x={ex + dx}
+        y={ey + 9}
+        textAnchor={textAnchor}
+        style={{ fontSize: 10, fontWeight: 500, fill: "#64748b" }}
+      >
+        {persen}%
+      </text>
+    </g>
+  );
 }
 
 function TooltipKartu({ active, payload, label }: { active?: boolean; payload?: { name: string; value: number | string; color?: string }[]; label?: string }) {
@@ -48,15 +108,30 @@ export function GrafikDonat({
   if (!data.length)
     return <p className="py-10 text-center text-sm text-slate-500">Belum ada data pengeluaran.</p>;
   const total = data.reduce((s, d) => s + d.nilai, 0);
+  const renderLabel = (props: LabelProps) => (
+    <LabelDonat {...props} total={total} item={data[props.index ?? -1]} />
+  );
+
   return (
     <div>
-      <div className="h-56 sm:h-64" role="img" aria-label={`Diagram lingkaran pengeluaran. Total ${formatRp(total)} dalam ${data.length} kategori. Terbesar: ${data[0]?.nama} ${formatRp(data[0]?.nilai ?? 0)}.`}>
+      <div className="h-64 sm:h-72" role="img" aria-label={`Diagram lingkaran pengeluaran. Total ${formatRp(total)} dalam ${data.length} kategori. Terbesar: ${data[0]?.nama} ${formatRp(data[0]?.nilai ?? 0)}.`}>
         <ResponsiveContainer width="100%" height="100%">
-          <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-            <Pie data={data} dataKey="nilai" nameKey="nama" outerRadius={76} innerRadius={48} paddingAngle={2} strokeWidth={2} stroke="#ffffff">
+          <PieChart margin={{ top: 0, right: 8, bottom: 0, left: 8 }}>
+            <Pie
+              data={data}
+              dataKey="nilai"
+              nameKey="nama"
+              outerRadius={66}
+              innerRadius={42}
+              paddingAngle={2}
+              strokeWidth={2}
+              stroke="#ffffff"
+              animationDuration={600}
+            >
               {data.map((d, i) => (
                 <Cell key={i} fill={d.warna} />
               ))}
+              <LabelList dataKey="nilai" content={renderLabel} />
             </Pie>
             <Tooltip content={<TooltipKartu />} />
             <Legend
