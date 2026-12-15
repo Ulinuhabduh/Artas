@@ -1,5 +1,12 @@
 const CACHE = "artas-v1";
-const STATIC_ASSETS = ["/manifest.json", "/icon.svg"];
+const STATIC_ASSETS = [
+  "/manifest.json",
+  "/logo-artas.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-maskable-512.png",
+  "/apple-icon.png",
+];
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

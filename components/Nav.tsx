@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -27,8 +28,15 @@ export default function Nav() {
       <header className="border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 sm:h-16 sm:px-6 lg:px-8">
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <span className="font-display flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-base font-bold text-white">
-              A
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full">
+              <Image
+                src="/logo-artas.png"
+                alt=""
+                width={40}
+                height={40}
+                priority
+                className="h-full w-full scale-110 object-cover"
+              />
             </span>
             <span className="font-display text-lg font-bold tracking-tight text-slate-900">Artas</span>
           </Link>
