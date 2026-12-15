@@ -84,6 +84,11 @@ h1, h2, h3, h4, .font-display {
   border-radius: 8px;
 }
 
+/* Recharts membuat SVG bisa difokuskan; jangan tampilkan garis hitam saat disentuh. */
+.recharts-surface:focus:not(:focus-visible) {
+  outline: none;
+}
+
 /* Smooth stagger entrance */
 @keyframes fund-rise {
   from {

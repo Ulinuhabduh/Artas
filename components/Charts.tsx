@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -17,7 +18,7 @@ import {
 } from "recharts";
 import { formatRp } from "@/lib/format";
 
-/** Angka ringkas untuk sumbu/center chart: 8,5 jt, 850 rb, dst. */
+/** Angka ringkas untuk sumbu chart: 8,5 jt, 850 rb, dst. */
 function formatRingkas(n: number): string {
   const abs = Math.abs(n);
   if (abs >= 1_000_000_000) return `${(n / 1_000_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} M`;
@@ -32,49 +33,159 @@ interface ItemDonat {
   warna: string;
 }
 
-/** Label nama + persentase di luar potongan donat. */
-function LabelDonat({ viewBox, item, total, index = 0 }: LabelProps & { item?: ItemDonat; total: number }) {
-  if (!viewBox || !("cx" in viewBox) || !item) return null;
-  const { cx, cy, outerRadius, startAngle, endAngle } = viewBox;
-  const percent = total > 0 ? item.nilai / total : 0;
-  if (percent < 0.02) return null;
+interface LabelDonatLayout {
+  nama: string;
+  persen: number;
+  warna: string;
+  sisi: 1 | -1;
+  cos: number;
+  sx: number;
+  sy: number;
+  mx: number;
+  my: number;
+  x: number;
+  y: number;
+}
 
-  const midAngle = (startAngle + endAngle) / 2;
-  const rad = -Math.PI / 180;
-  const sin = Math.sin(rad * midAngle);
-  const cos = Math.cos(rad * midAngle);
-  const sx = cx + (outerRadius + 4) * cos;
-  const sy = cy + (outerRadius + 4) * sin;
-  const mx = cx + (outerRadius + 14) * cos;
-  const my = cy + (outerRadius + 14) * sin;
-  const ex = mx + (cos >= 0 ? 1 : -1) * 12;
+interface TataLetakDonat {
+  radiusLuar: number;
+  radiusDalam: number;
+  labels: LabelDonatLayout[];
+}
 
-  // Pisahkan label kecil yang bersebelahan agar tidak bertumpuk.
-  const kecil = percent < 0.06;
-  const dy = kecil ? (Math.floor(index / 2) % 2 === 0 ? -22 : 22) : 0;
-  const ey = my + dy;
+const SUDUT_AWAL = 90;
+const RADIUS_MAKS = 88;
+const JARAK_ANTAR_LABEL = 34;
 
-  const textAnchor: "start" | "end" = cos >= 0 ? "start" : "end";
-  const dx = cos >= 0 ? 4 : -4;
-  const nama = item.nama.length > 13 ? `${item.nama.slice(0, 12)}…` : item.nama;
-  const persen = (percent * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 });
-  const warna = item.warna;
+/**
+ * Hitung tata letak donat & semua labelnya sekaligus.
+ * Label ditempatkan di kolom kiri/kanan yang sejajar, lalu disebar vertikal
+ * agar tidak bertumpuk; label di dekat garis vertikal boleh pindah sisi
+ * supaya kolom kiri dan kanan seimbang.
+ */
+function tataLetakDonat(
+  data: ItemDonat[],
+  total: number,
+  lebar: number,
+  tinggi: number
+): TataLetakDonat {
+  const batasNama = lebar >= 440 ? 22 : lebar >= 300 ? 13 : 10;
+  const panjangTerpanjang = data.reduce((maks, d) => Math.max(maks, d.nama.length), 0);
+  const lebarMaksNama = Math.min(panjangTerpanjang, batasNama) * 6.4;
+  const cx = lebar / 2;
+  const cy = tinggi / 2;
+  const radiusLuar = Math.max(
+    42,
+    Math.min(RADIUS_MAKS, tinggi / 2 - 24, lebar / 2 - lebarMaksNama - 22)
+  );
+  const radiusDalam = Math.round(radiusLuar * 0.66);
+
+  const tepi = 4;
+  const jarakTeks = 4;
+  const tepiDot = tepi + lebarMaksNama + jarakTeks;
+  const dotKiri = Math.max(tepiDot, cx - radiusLuar - 26);
+  const dotKanan = Math.min(lebar - tepiDot, cx + radiusLuar + 26);
+
+  let sudut = SUDUT_AWAL;
+  const labels = data.map((d) => {
+    const persen = total > 0 ? d.nilai / total : 0;
+    const mid = sudut - (persen * 360) / 2;
+    sudut -= persen * 360;
+
+    const rad = (mid * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const nama = d.nama.length > batasNama ? `${d.nama.slice(0, batasNama - 1)}…` : d.nama;
+
+    return {
+      nama,
+      persen,
+      warna: d.warna,
+      sisi: (cos >= 0 ? 1 : -1) as 1 | -1,
+      cos,
+      sx: cx + (radiusLuar + 2) * cos,
+      sy: cy - (radiusLuar + 2) * sin,
+      mx: cx + (radiusLuar + 13) * cos,
+      my: cy - (radiusLuar + 13) * sin,
+      x: 0,
+      y: cy - (radiusLuar + 18) * sin,
+    };
+  });
+
+  // Pindahkan label yang paling dekat garis vertikal jika kolom tidak seimbang.
+  const batasSisi = Math.ceil(labels.length / 2);
+  for (let putaran = 0; putaran < labels.length; putaran++) {
+    const kiri = labels.filter((l) => l.sisi === -1).length;
+    const kanan = labels.length - kiri;
+    if (kiri <= batasSisi && kanan <= batasSisi) break;
+    const dari: 1 | -1 = kiri > kanan ? -1 : 1;
+    const kandidat = labels
+      .filter((l) => l.sisi === dari && Math.abs(l.cos) < 0.4)
+      .sort((a, b) => Math.abs(a.cos) - Math.abs(b.cos))[0];
+    if (!kandidat) break;
+    kandidat.sisi = dari === 1 ? -1 : 1;
+  }
+
+  for (const l of labels) l.x = l.sisi === 1 ? dotKanan : dotKiri;
+
+  // Sebar label per kolom secara vertikal agar tidak bertumpuk.
+  const minY = 18;
+  const maxY = tinggi - 18;
+  for (const sisi of [1, -1] as const) {
+    const kolom = labels.filter((l) => l.sisi === sisi).sort((a, b) => a.y - b.y);
+    if (!kolom.length) continue;
+    const jarak = Math.min(JARAK_ANTAR_LABEL, (maxY - minY) / Math.max(1, kolom.length - 1));
+    let batas = minY - jarak;
+    for (const l of kolom) {
+      l.y = Math.max(l.y, batas + jarak);
+      batas = l.y;
+    }
+    const bawah = kolom[kolom.length - 1];
+    if (bawah.y > maxY) {
+      bawah.y = maxY;
+      for (let i = kolom.length - 2; i >= 0; i--) {
+        kolom[i].y = Math.min(kolom[i].y, kolom[i + 1].y - jarak);
+      }
+      if (kolom[0].y < minY) {
+        const langkah = (maxY - minY) / Math.max(1, kolom.length - 1);
+        kolom.forEach((l, i) => {
+          l.y = minY + i * langkah;
+        });
+      }
+    }
+  }
+
+  return { radiusLuar, radiusDalam, labels };
+}
+
+/** Label nama + persentase di kolom kiri/kanan donat. */
+function LabelDonat({ label }: { label?: LabelDonatLayout }) {
+  if (!label) return null;
+  const textAnchor: "start" | "end" = label.sisi === 1 ? "start" : "end";
+  const textX = label.x + label.sisi * 4;
+  const persen = (label.persen * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 });
 
   return (
     <g style={{ pointerEvents: "none" }}>
-      <path d={`M${sx},${sy}L${mx},${my}L${ex},${ey}`} stroke={warna} strokeWidth={1} fill="none" />
-      <circle cx={ex} cy={ey} r={2} fill={warna} />
+      <path
+        d={`M${label.sx},${label.sy}L${label.mx},${label.my}L${label.x},${label.my}L${label.x},${label.y}`}
+        stroke={label.warna}
+        strokeWidth={1}
+        strokeOpacity={0.8}
+        fill="none"
+      />
+      <circle cx={label.x} cy={label.y} r={2} fill={label.warna} />
       <text
-        x={ex + dx}
-        y={ey - 4}
+        x={textX}
+        y={label.y - 2}
         textAnchor={textAnchor}
         style={{ fontSize: 11, fontWeight: 600, fill: "#334155" }}
       >
-        {nama}
+        {label.nama}
       </text>
       <text
-        x={ex + dx}
-        y={ey + 9}
+        x={textX}
+        y={label.y + 11}
         textAnchor={textAnchor}
         style={{ fontSize: 10, fontWeight: 500, fill: "#64748b" }}
       >
@@ -105,24 +216,50 @@ export function GrafikDonat({
 }: {
   data: { nama: string; nilai: number; warna: string }[];
 }) {
+  const wadahRef = useRef<HTMLDivElement>(null);
+  const [ukuran, setUkuran] = useState({ lebar: 0, tinggi: 0 });
+
+  useEffect(() => {
+    const el = wadahRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const lebar = entry.contentRect.width;
+      const tinggi = entry.contentRect.height;
+      setUkuran((prev) =>
+        prev.lebar === lebar && prev.tinggi === tinggi ? prev : { lebar, tinggi }
+      );
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [data.length]);
+
   if (!data.length)
     return <p className="py-10 text-center text-sm text-slate-500">Belum ada data pengeluaran.</p>;
   const total = data.reduce((s, d) => s + d.nilai, 0);
-  const renderLabel = (props: LabelProps) => (
-    <LabelDonat {...props} total={total} item={data[props.index ?? -1]} />
-  );
+  const terbesar = data.reduce((a, b) => (b.nilai > a.nilai ? b : a), data[0]);
+  const geometri =
+    ukuran.lebar > 0
+      ? tataLetakDonat(data, total, ukuran.lebar, ukuran.tinggi)
+      : { radiusLuar: 66, radiusDalam: 42, labels: [] as LabelDonatLayout[] };
 
   return (
     <div>
-      <div className="h-64 sm:h-72" role="img" aria-label={`Diagram lingkaran pengeluaran. Total ${formatRp(total)} dalam ${data.length} kategori. Terbesar: ${data[0]?.nama} ${formatRp(data[0]?.nilai ?? 0)}.`}>
+      <div
+        ref={wadahRef}
+        className="relative -mx-2 h-64 sm:h-72"
+        role="img"
+        aria-label={`Diagram lingkaran pengeluaran. Total ${formatRp(total)} dalam ${data.length} kategori. Terbesar: ${terbesar.nama} ${formatRp(terbesar.nilai)}.`}
+      >
         <ResponsiveContainer width="100%" height="100%">
-          <PieChart margin={{ top: 0, right: 8, bottom: 0, left: 8 }}>
+          <PieChart margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
             <Pie
               data={data}
               dataKey="nilai"
               nameKey="nama"
-              outerRadius={66}
-              innerRadius={42}
+              outerRadius={geometri.radiusLuar}
+              innerRadius={geometri.radiusDalam}
+              startAngle={SUDUT_AWAL}
+              endAngle={SUDUT_AWAL - 360}
               paddingAngle={2}
               strokeWidth={2}
               stroke="#ffffff"
@@ -131,24 +268,42 @@ export function GrafikDonat({
               {data.map((d, i) => (
                 <Cell key={i} fill={d.warna} />
               ))}
-              <LabelList dataKey="nilai" content={renderLabel} />
+              <LabelList
+                dataKey="nilai"
+                content={(props: LabelProps) => (
+                  <LabelDonat label={geometri.labels[props.index ?? -1]} />
+                )}
+              />
             </Pie>
             <Tooltip content={<TooltipKartu />} />
-            <Legend
-              wrapperStyle={{ fontSize: 11, color: "#475569", paddingTop: 4 }}
-              formatter={(nama: string, entry?: { payload?: { nilai?: number } }) => (
-                <span className="text-slate-600">{`${nama} • ${formatRp(Number(entry?.payload?.nilai ?? 0))}`}</span>
-              )}
-            />
-            <text x="50%" y="47%" textAnchor="middle" dominantBaseline="middle" style={{ fill: "#0f172a", fontSize: 12, fontWeight: 700 }}>
-              Total
-            </text>
-            <text x="50%" y="55%" textAnchor="middle" dominantBaseline="middle" style={{ fill: "#64748b", fontSize: 10, fontWeight: 500 }}>
-              Rp {formatRingkas(total)}
-            </text>
           </PieChart>
         </ResponsiveContainer>
+        {/* Teks tengah pakai lapisan HTML agar tidak terpotong potongan donat. */}
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center leading-tight">
+          <span className="text-[11px] font-bold text-slate-900">Total</span>
+          <span className="tnum text-[10px] font-medium text-slate-500">{formatRp(total)}</span>
+        </div>
       </div>
+      <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-slate-600 sm:text-xs">
+        {data.map((d, i) => (
+          <li key={`${d.nama}-${i}`} className="flex min-w-0 items-center gap-1.5">
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
+              style={{ background: d.warna }}
+              aria-hidden="true"
+            />
+            <span className="flex min-w-0 flex-1 items-center gap-1">
+              <span className="min-w-0 truncate" title={d.nama}>
+                {d.nama}
+              </span>
+              <span className="shrink-0 text-slate-400" aria-hidden="true">
+                •
+              </span>
+              <span className="tnum shrink-0 font-medium text-slate-700">{formatRp(d.nilai)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
