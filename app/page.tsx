@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useFund } from "@/hooks/useFund";
+import { useDompetHarian } from "@/hooks/useDompetHarian";
 import { Card, JudulHalaman, Progress, Tombol } from "@/components/ui";
 import { KatIcon, IChevron, IHandCoins, IPlus, ISwap } from "@/components/icons";
 import { bulanDariTanggal, bulanIni, formatBulan, formatTanggal } from "@/lib/format";
@@ -11,8 +12,23 @@ import { usePrivacy } from "@/lib/privacy";
 export default function Dasbor() {
   const fund = useFund();
   const { formatUang } = usePrivacy();
+  const { ids: idDompetHarian } = useDompetHarian();
   const [bulan, setBulan] = useState(bulanIni());
   const ringkas = fund.ringkasanBulan(bulan);
+
+  const dompetHarian = useMemo(
+    () => fund.accounts.filter((a) => idDompetHarian.includes(a.id)),
+    [fund.accounts, idDompetHarian]
+  );
+
+  const saldoHarian = useMemo(
+    () =>
+      dompetHarian.reduce(
+        (total, a) => total + (fund.saldoPerAkun.get(a.id) ?? 0),
+        0
+      ),
+    [dompetHarian, fund.saldoPerAkun]
+  );
 
   const anggaranBulan = useMemo(
     () => fund.budgets.filter((b) => b.bulan === bulan),
@@ -64,6 +80,39 @@ export default function Dasbor() {
             lihat dompet
           </Link>
         </p>
+
+        <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3.5 py-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                Uang harian
+              </p>
+              <p className={`tnum mt-0.5 font-display text-xl font-bold tracking-tight ${saldoHarian < 0 ? "text-rose-700" : "text-emerald-900"}`}>
+                {formatUang(saldoHarian)}
+              </p>
+            </div>
+            <Link
+              href="/dompet"
+              className="shrink-0 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+            >
+              Atur
+            </Link>
+          </div>
+          {dompetHarian.length > 0 ? (
+            <p className="tnum mt-1 text-[11px] font-medium leading-relaxed text-emerald-800/90">
+              {dompetHarian
+                .map(
+                  (a) =>
+                    `${a.name} ${formatUang(fund.saldoPerAkun.get(a.id) ?? 0)}`
+                )
+                .join(" · ")}
+            </p>
+          ) : (
+            <p className="mt-1 text-[11px] leading-relaxed text-emerald-800/80">
+              Belum ada dompet harian. Centang dompet di halaman Dompet.
+            </p>
+          )}
+        </div>
 
         <div className="mt-4 grid grid-cols-3 gap-3 border-t border-slate-100 pt-4">
           <div>

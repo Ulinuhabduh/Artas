@@ -115,14 +115,16 @@ latar lembut. Jangan memakai gradient gelap.
 
 ## 6. Pola Halaman
 
-- **Dasbor:** total saldo + ringkasan bulan, anggaran, transaksi terbaru, lalu
-  pengingat utang. Tidak menampilkan chart atau daftar dompet penuh.
+- **Dasbor:** total saldo + uang harian dari dompet yang dicentang, ringkasan
+  bulan, anggaran, transaksi terbaru, lalu pengingat utang. Tidak menampilkan
+  chart atau daftar dompet penuh.
 - **Transaksi:** satu tombol catat; pencarian selalu terlihat; filter
   kategori/dompet di balik tombol Filter; kategori tampil sebagai kartu dalam
   grid 2 kolom di layar lebar (1 kolom di mobile), lengkap dengan jumlah dan
   total tiap kategori.
 - **Dompet:** total saldo + rincian jenis, lalu daftar dompet yang ringkas.
-  Mutasi lengkap ada di halaman Transaksi.
+  Tiap dompet punya centang “Harian” (boleh lebih dari satu) untuk menentukan
+  sisa uang yang tampil di Dasbor. Mutasi lengkap ada di halaman Transaksi.
 - **Lainnya:** hub untuk Anggaran, Target, Utang, Laporan, Pengaturan.
 - **Pengaturan:** unduh/pulihkan cadangan, kategori, dan sinkronisasi cloud
   opsional yang bisa dilipat. Pengelolaan dompet ada di halamannya sendiri.

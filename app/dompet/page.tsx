@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useFund } from "@/hooks/useFund";
+import { useDompetHarian } from "@/hooks/useDompetHarian";
 import { usePrivacy } from "@/lib/privacy";
 import {
   Field,
@@ -31,6 +32,7 @@ import { LABEL_AKUN, type Akun, type TipeAkun } from "@/lib/types";
 export default function DompetPage() {
   const fund = useFund();
   const { formatUang } = usePrivacy();
+  const { ids: idDompetHarian, toggle: toggleDompetHarian } = useDompetHarian();
 
   const [bukaTambah, setBukaTambah] = useState(false);
   const [editAkun, setEditAkun] = useState<Akun | null>(null);
@@ -106,15 +108,21 @@ export default function DompetPage() {
 
       {/* Daftar dompet */}
       <section>
-        <h2 className="mb-3 font-display text-base font-bold text-slate-900">Dompet kamu</h2>
+        <div className="mb-3">
+          <h2 className="font-display text-base font-bold text-slate-900">Dompet kamu</h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Centang dompet yang dipakai harian agar sisa uangnya tampil di Dasbor.
+          </p>
+        </div>
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-card)]">
           {fund.accounts.map((a, idx) => {
             const saldo = fund.saldoPerAkun.get(a.id) ?? 0;
             const theme = getAccountTheme(a.name, a.type);
+            const dipakaiHarian = idDompetHarian.includes(a.id);
             return (
               <div
                 key={a.id}
-                className={`flex items-center gap-2.5 px-3.5 py-3 sm:gap-3 sm:px-5 ${idx > 0 ? "border-t border-slate-100" : ""}`}
+                className={`flex items-center gap-2.5 px-3.5 py-3 transition-colors sm:gap-3 sm:px-5 ${idx > 0 ? "border-t border-slate-100" : ""} ${dipakaiHarian ? "bg-emerald-50/50" : ""}`}
               >
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${theme.iconBg}`}>
                   {theme.iconType === "bank" ? (
@@ -130,7 +138,20 @@ export default function DompetPage() {
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-slate-800">{a.name}</p>
-                  <p className="truncate text-[11px] text-slate-500">{LABEL_AKUN[a.type]}</p>
+                  <div className="mt-0.5 flex items-center gap-2">
+                    <label className="inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={dipakaiHarian}
+                        onChange={() => toggleDompetHarian(a.id)}
+                        aria-label={`Jadikan ${a.name} dompet harian`}
+                        className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                      />
+                      Harian
+                    </label>
+                    <span className="hidden text-slate-300 sm:inline" aria-hidden="true">•</span>
+                    <span className="hidden truncate text-[11px] text-slate-500 sm:inline">{LABEL_AKUN[a.type]}</span>
+                  </div>
                 </div>
 
                 <p className={`tnum shrink-0 text-sm font-bold ${saldo < 0 ? "text-rose-600" : "text-slate-900"}`}>

@@ -5,7 +5,8 @@ Seluruh data tersimpan secara privat di browser (IndexedDB) dan bisa **diunduh s
 
 ## Fitur
 - 📝 Transaksi pemasukan / pengeluaran + transfer antar akun
-- 👛 Akun / dompet (Tunai, Bank, E-Wallet) + kategori custom
+- 👛 Akun / dompet (Tunai, Bank, E-Wallet) + kategori custom, dengan centang
+  dompet harian yang sisa uangnya tampil di Dasbor
 - 📊 Anggaran bulanan per kategori + peringatan 80%/100%
 - 🎯 Target tabungan (nabung / tarik + progres)
 - 📈 Laporan (donat kategori, bar 6 bulan, tabel rincian, wawasan)
