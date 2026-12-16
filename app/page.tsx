@@ -7,6 +7,7 @@ import { useDompetHarian } from "@/hooks/useDompetHarian";
 import { Card, JudulHalaman, Progress, Tombol } from "@/components/ui";
 import { KatIcon, IChevron, IHandCoins, IPlus, ISwap } from "@/components/icons";
 import { bulanDariTanggal, bulanIni, formatBulan, formatTanggal } from "@/lib/format";
+import { hitungBatasHarian } from "@/lib/dompetHarian";
 import { usePrivacy } from "@/lib/privacy";
 
 export default function Dasbor() {
@@ -29,6 +30,8 @@ export default function Dasbor() {
       ),
     [dompetHarian, fund.saldoPerAkun]
   );
+
+  const batasHarian = hitungBatasHarian(saldoHarian);
 
   const anggaranBulan = useMemo(
     () => fund.budgets.filter((b) => b.bulan === bulan),
@@ -99,14 +102,35 @@ export default function Dasbor() {
             </Link>
           </div>
           {dompetHarian.length > 0 ? (
-            <p className="tnum mt-1 text-[11px] font-medium leading-relaxed text-emerald-800/90">
-              {dompetHarian
-                .map(
-                  (a) =>
-                    `${a.name} ${formatUang(fund.saldoPerAkun.get(a.id) ?? 0)}`
-                )
-                .join(" · ")}
-            </p>
+            <>
+              <p className="tnum mt-1 text-[11px] font-medium leading-relaxed text-emerald-800/90">
+                {dompetHarian
+                  .map(
+                    (a) =>
+                      `${a.name} ${formatUang(fund.saldoPerAkun.get(a.id) ?? 0)}`
+                  )
+                  .join(" · ")}
+              </p>
+              <div className="mt-3 flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-t border-emerald-200/70 pt-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                    Maksimal keluar hari ini
+                  </p>
+                  <p
+                    className={`tnum mt-0.5 font-display text-xl font-bold tracking-tight ${
+                      saldoHarian < 0 ? "text-rose-700" : "text-emerald-900"
+                    }`}
+                  >
+                    {formatUang(batasHarian.maksimal)}
+                  </p>
+                </div>
+                <p className="tnum shrink-0 text-right text-[10px] font-medium leading-relaxed text-emerald-800/75">
+                  {formatUang(saldoHarian)} ÷ {batasHarian.sisaHari} hari
+                  <br />
+                  sampai {formatTanggal(batasHarian.tanggalBatas)}
+                </p>
+              </div>
+            </>
           ) : (
             <p className="mt-1 text-[11px] leading-relaxed text-emerald-800/80">
               Belum ada dompet harian. Centang dompet di halaman Dompet.

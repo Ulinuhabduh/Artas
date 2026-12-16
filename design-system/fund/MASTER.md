@@ -115,9 +115,10 @@ latar lembut. Jangan memakai gradient gelap.
 
 ## 6. Pola Halaman
 
-- **Dasbor:** total saldo + uang harian dari dompet yang dicentang, ringkasan
-  bulan, anggaran, transaksi terbaru, lalu pengingat utang. Tidak menampilkan
-  chart atau daftar dompet penuh.
+- **Dasbor:** total saldo + uang harian dari dompet yang dicentang beserta
+  batas maksimal keluar hari ini (saldo harian ÷ sisa hari sampai tanggal 5
+  terdekat, termasuk hari ini), ringkasan bulan, anggaran, transaksi terbaru,
+  lalu pengingat utang. Tidak menampilkan chart atau daftar dompet penuh.
 - **Transaksi:** satu tombol catat; pencarian selalu terlihat; filter
   kategori/dompet di balik tombol Filter; kategori tampil sebagai kartu dalam
   grid 2 kolom di layar lebar (1 kolom di mobile), lengkap dengan jumlah dan
