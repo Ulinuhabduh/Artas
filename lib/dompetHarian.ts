@@ -12,10 +12,20 @@ function tanggalIsoLokal(d: Date): string {
   ).padStart(2, "0")}`;
 }
 
+/** Tanggal gajian: tanggal 5, atau Senin berikutnya jika jatuh Sabtu/Minggu. */
+function tanggalGajian(tahun: number, bulan: number): Date {
+  const tanggal = new Date(tahun, bulan, 5);
+  const hari = tanggal.getDay();
+  if (hari === 6) tanggal.setDate(7); // Sabtu -> Senin tanggal 7
+  else if (hari === 0) tanggal.setDate(6); // Minggu -> Senin tanggal 6
+  return tanggal;
+}
+
 /**
  * Hitung batas pengeluaran harian dari saldo dompet harian.
- * Patokannya tanggal 5 terdekat; jika hari ini tanggal 5, patokannya bulan depan.
- * Sisa hari dihitung termasuk hari ini agar uang cukup sampai tanggal 5.
+ * Patokannya tanggal gajian terdekat (tanggal 5, diundur ke Senin jika akhir pekan);
+ * jika hari ini sudah tanggal gajian, patokannya bulan depan.
+ * Sisa hari dihitung termasuk hari ini agar uang cukup sampai tanggal gajian.
  */
 export function hitungBatasHarian(
   saldo: number,
@@ -26,15 +36,14 @@ export function hitungBatasHarian(
     sekarang.getMonth(),
     sekarang.getDate()
   );
-  const tanggal5BulanIni = new Date(
+  const gajianBulanIni = tanggalGajian(
     hariIni.getFullYear(),
-    hariIni.getMonth(),
-    5
+    hariIni.getMonth()
   );
   const target =
-    tanggal5BulanIni > hariIni
-      ? tanggal5BulanIni
-      : new Date(hariIni.getFullYear(), hariIni.getMonth() + 1, 5);
+    gajianBulanIni > hariIni
+      ? gajianBulanIni
+      : tanggalGajian(hariIni.getFullYear(), hariIni.getMonth() + 1);
 
   const selisihHari = Math.round(
     (Date.UTC(target.getFullYear(), target.getMonth(), target.getDate()) -

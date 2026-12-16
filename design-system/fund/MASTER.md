@@ -117,7 +117,8 @@ latar lembut. Jangan memakai gradient gelap.
 
 - **Dasbor:** total saldo + uang harian dari dompet yang dicentang beserta
   batas maksimal keluar hari ini (saldo harian ÷ sisa hari sampai tanggal 5
-  terdekat, termasuk hari ini), ringkasan bulan, anggaran, transaksi terbaru,
+  terdekat—diundur ke Senin jika tanggal 5 jatuh Sabtu/Minggu—termasuk hari
+  ini), ringkasan bulan, anggaran, transaksi terbaru,
   lalu pengingat utang. Tidak menampilkan chart atau daftar dompet penuh.
 - **Transaksi:** satu tombol catat; pencarian selalu terlihat; filter
   kategori/dompet di balik tombol Filter; kategori tampil sebagai kartu dalam
