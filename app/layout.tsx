@@ -3,6 +3,7 @@ import "./globals.css";
 import Nav from "@/components/Nav";
 import RealtimeSync from "@/components/RealtimeSync";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import PenjagaBatasHarian from "@/components/PenjagaBatasHarian";
 import { PrivacyProvider } from "@/lib/privacy";
 
 export const metadata: Metadata = {
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="id" data-scroll-behavior="smooth">
       <body className="min-h-screen bg-[#f6f8fb] text-slate-900 antialiased">
         <RealtimeSync />
+        <PenjagaBatasHarian />
         <PrivacyProvider>
           <a
             href="#konten"

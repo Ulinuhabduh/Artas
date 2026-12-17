@@ -116,14 +116,18 @@ latar lembut. Jangan memakai gradient gelap.
 ## 6. Pola Halaman
 
 - **Dasbor:** total saldo + uang harian dari dompet yang dicentang beserta
-  batas maksimal keluar hari ini (saldo harian ÷ sisa hari sampai tanggal 5
-  terdekat—diundur ke Senin jika tanggal 5 jatuh Sabtu/Minggu—termasuk hari
-  ini), ringkasan bulan, anggaran, transaksi terbaru,
-  lalu pengingat utang. Tidak menampilkan chart atau daftar dompet penuh.
-- **Transaksi:** satu tombol catat; pencarian selalu terlihat; filter
-  kategori/dompet di balik tombol Filter; kategori tampil sebagai kartu dalam
-  grid 2 kolom di layar lebar (1 kolom di mobile), lengkap dengan jumlah dan
-  total tiap kategori.
+  batas maksimal keluar hari ini (saldo harian ÷ sisa hari sampai gajian
+  tanggal 5 terdekat—diundur ke Senin jika tanggal 5 jatuh Sabtu/Minggu—termasuk
+  hari ini). Batas dikunci sekali saat tanggal berganti dan disimpan per
+  perangkat, jadi transaksi hari itu tidak mengubahnya; tampilkan juga total
+  terpakai hari ini dan peringatan bila melebihinya. Lalu ringkasan bulan,
+  anggaran, transaksi terbaru, dan pengingat utang. Tidak menampilkan chart
+  atau daftar dompet penuh.
+- **Transaksi:** satu tombol catat; pencarian selalu terlihat; pilihan radio
+  “Tampilkan berdasarkan” kategori/tanggal selalu terlihat untuk mengelompokkan
+  riwayat; filter kategori/dompet di balik tombol Filter; kategori tampil
+  sebagai kartu dalam grid 2 kolom di layar lebar (1 kolom di mobile), lengkap
+  dengan jumlah dan total tiap kategori.
 - **Dompet:** total saldo + rincian jenis, lalu daftar dompet yang ringkas.
   Tiap dompet punya centang “Harian” (boleh lebih dari satu) untuk menentukan
   sisa uang yang tampil di Dasbor. Mutasi lengkap ada di halaman Transaksi.

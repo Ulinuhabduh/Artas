@@ -33,6 +33,7 @@ import type {
   UtangPiutang,
 } from "@/lib/types";
 import { bulanDariTanggal } from "@/lib/format";
+import { hapusBatasHarian } from "@/hooks/useBatasHarian";
 
 export interface FundState {
   siap: boolean;
@@ -46,7 +47,7 @@ export interface FundState {
 }
 
 const AWAL: FundState = {
-  siap: true,
+  siap: false,
   accounts: AKUN_BAWAAN,
   categories: KATEGORI_BAWAAN,
   transactions: [],
@@ -170,6 +171,7 @@ export function useFund() {
     void jalankan();
 
     const h = () => {
+      setState((prev) => (prev.siap ? { ...prev, siap: false } : prev));
       void jalankan();
     };
     window.addEventListener("fund-changed", h);
@@ -711,16 +713,6 @@ export function useFund() {
       console.warn("Peringatan saat menghapus data cloud:", resCloud.message);
     }
 
-    // 3. Bersihkan sisa cache peramban jika ada
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.removeItem("fund_local_cache_v2");
-        localStorage.removeItem("fund_local_cache");
-      } catch {
-        // Abaikan
-      }
-    }
-
     const resetState: FundState = {
       siap: true,
       accounts: AKUN_BAWAAN,
@@ -734,7 +726,19 @@ export function useFund() {
     memoryCache = resetState;
     memoryLoaded = true;
     setState(resetState);
+
+    // 3. Beri tahu seluruh hook lebih dulu (siap=false), lalu bersihkan cache
+    // peramban dan batas harian agar batas dihitung ulang dari data baru.
     beriTahuBerubah();
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("fund_local_cache_v2");
+        localStorage.removeItem("fund_local_cache");
+      } catch {
+        // Abaikan
+      }
+      hapusBatasHarian();
+    }
 
     return resCloud;
   }

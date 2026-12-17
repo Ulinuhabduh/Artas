@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useFund } from "@/hooks/useFund";
 import { useDompetHarian } from "@/hooks/useDompetHarian";
+import { useBatasHarianHariIni } from "@/hooks/useBatasHarian";
 import { Card, JudulHalaman, Progress, Tombol } from "@/components/ui";
-import { KatIcon, IChevron, IHandCoins, IPlus, ISwap } from "@/components/icons";
+import { IAlert, KatIcon, IChevron, IHandCoins, IPlus, ISwap } from "@/components/icons";
 import { bulanDariTanggal, bulanIni, formatBulan, formatTanggal } from "@/lib/format";
-import { hitungBatasHarian } from "@/lib/dompetHarian";
 import { usePrivacy } from "@/lib/privacy";
 
 export default function Dasbor() {
@@ -31,7 +31,25 @@ export default function Dasbor() {
     [dompetHarian, fund.saldoPerAkun]
   );
 
-  const batasHarian = hitungBatasHarian(saldoHarian);
+  const { tanggal: tanggalHarian, batas: batasHarian } = useBatasHarianHariIni();
+
+  const pengeluaranHarian = useMemo(() => {
+    if (!idDompetHarian.length) return 0;
+    const ids = new Set(idDompetHarian);
+    return fund.transactions.reduce(
+      (total, t) =>
+        t.type === "expense" &&
+        t.tanggal === tanggalHarian &&
+        ids.has(t.akunId)
+          ? total + t.jumlah
+          : total,
+      0
+    );
+  }, [fund.transactions, idDompetHarian, tanggalHarian]);
+
+  const melebihiBatas = batasHarian
+    ? pengeluaranHarian > batasHarian.maksimal
+    : false;
 
   const anggaranBulan = useMemo(
     () => fund.budgets.filter((b) => b.bulan === bulan),
@@ -111,25 +129,59 @@ export default function Dasbor() {
                   )
                   .join(" · ")}
               </p>
-              <div className="mt-3 flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-t border-emerald-200/70 pt-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
-                    Maksimal keluar hari ini
-                  </p>
+              {batasHarian ? (
+                <>
+                  <div className="mt-3 flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-t border-emerald-200/70 pt-3">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                        Maksimal keluar hari ini
+                      </p>
+                      <p
+                        className={`tnum mt-0.5 font-display text-xl font-bold tracking-tight ${
+                          batasHarian.saldoDasar < 0
+                            ? "text-rose-700"
+                            : "text-emerald-900"
+                        }`}
+                      >
+                        {formatUang(batasHarian.maksimal)}
+                      </p>
+                    </div>
+                    <p className="tnum shrink-0 text-right text-[10px] font-medium leading-relaxed text-emerald-800/75">
+                      {formatUang(batasHarian.saldoDasar)} ÷ {batasHarian.sisaHari} hari
+                      <br />
+                      sampai {formatTanggal(batasHarian.tanggalBatas)}
+                    </p>
+                  </div>
                   <p
-                    className={`tnum mt-0.5 font-display text-xl font-bold tracking-tight ${
-                      saldoHarian < 0 ? "text-rose-700" : "text-emerald-900"
+                    className={`tnum mt-2 text-[11px] font-medium ${
+                      melebihiBatas ? "text-rose-700" : "text-emerald-800/80"
                     }`}
                   >
-                    {formatUang(batasHarian.maksimal)}
+                    Terpakai hari ini{" "}
+                    <span className="font-bold">
+                      {formatUang(pengeluaranHarian)}
+                    </span>
                   </p>
-                </div>
-                <p className="tnum shrink-0 text-right text-[10px] font-medium leading-relaxed text-emerald-800/75">
-                  {formatUang(saldoHarian)} ÷ {batasHarian.sisaHari} hari
-                  <br />
-                  sampai {formatTanggal(batasHarian.tanggalBatas)}
-                </p>
-              </div>
+                  {melebihiBatas ? (
+                    <div
+                      role="alert"
+                      className="mt-2 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] font-semibold leading-relaxed text-rose-700"
+                    >
+                      <IAlert size={14} className="mt-0.5 shrink-0" />
+                      <span>
+                        Pengeluaran harian sudah melebihi batas maksimal hari ini
+                        (lebih{" "}
+                        <span className="tnum">
+                          {formatUang(
+                            pengeluaranHarian - batasHarian.maksimal
+                          )}
+                        </span>
+                        ).
+                      </span>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
             </>
           ) : (
             <p className="mt-1 text-[11px] leading-relaxed text-emerald-800/80">

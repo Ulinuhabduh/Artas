@@ -36,15 +36,15 @@ import type {
 
 type TabHalaman = "riwayat" | "rutin";
 type TabForm = "expense" | "income" | "transfer";
+type TampilanTransaksi = "kategori" | "tanggal";
 
-interface GrupKategori {
+interface GrupTampilan {
   id: string;
-  nama: string;
-  icon: string;
-  color: string;
-  tipe: TipeTransaksi;
-  total: number;
   items: Transaksi[];
+  total: number;
+  tipe?: TipeTransaksi;
+  masuk: number;
+  keluar: number;
 }
 
 export default function TransaksiPage() {
@@ -57,6 +57,7 @@ export default function TransaksiPage() {
   const [q, setQ] = useState("");
   const [filterKat, setFilterKat] = useState("");
   const [filterAkun, setFilterAkun] = useState("");
+  const [tampilan, setTampilan] = useState<TampilanTransaksi>("kategori");
   const [bukaFilter, setBukaFilter] = useState(false);
   const [bukaTrx, setBukaTrx] = useState(false);
   const [editTrxId, setEditTrxId] = useState<string | null>(null);
@@ -97,29 +98,35 @@ export default function TransaksiPage() {
     });
   }, [fund.transactions, fund.petaKategori, q, filterKat, filterAkun]);
 
-  // Kelompokkan berdasarkan kategori, urut dari transaksi terbaru.
-  const grupKategori = useMemo(() => {
-    const peta = new Map<string, GrupKategori>();
+  // Kelompokkan berdasarkan kategori atau tanggal, urut dari transaksi terbaru.
+  const grupTampilan = useMemo(() => {
+    const peta = new Map<string, GrupTampilan>();
     for (const t of hasilTrx.slice(0, 250)) {
-      const kat = fund.petaKategori.get(t.kategoriId);
-      const ada = peta.get(t.kategoriId);
+      const kunci = tampilan === "kategori" ? t.kategoriId : t.tanggal;
+      const ada = peta.get(kunci);
       if (ada) {
         ada.total += t.jumlah;
         ada.items.push(t);
+        if (t.type === "income") ada.masuk += t.jumlah;
+        else ada.keluar += t.jumlah;
         continue;
       }
-      peta.set(t.kategoriId, {
-        id: t.kategoriId,
-        nama: kat?.name ?? "Lainnya",
-        icon: kat?.icon ?? "",
-        color: kat?.color ?? "#64748b",
-        tipe: kat?.type ?? t.type,
-        total: t.jumlah,
+      const kat = fund.petaKategori.get(t.kategoriId);
+      peta.set(kunci, {
+        id: kunci,
         items: [t],
+        total: t.jumlah,
+        tipe: tampilan === "kategori" ? (kat?.type ?? t.type) : undefined,
+        masuk: t.type === "income" ? t.jumlah : 0,
+        keluar: t.type === "expense" ? t.jumlah : 0,
       });
     }
-    return [...peta.values()];
-  }, [hasilTrx, fund.petaKategori]);
+    const hasil = [...peta.values()];
+    if (tampilan === "tanggal") {
+      hasil.sort((a, b) => b.id.localeCompare(a.id));
+    }
+    return hasil;
+  }, [hasilTrx, fund.petaKategori, tampilan]);
 
   // Ringkasan rutin
   const ringkasanRutin = useMemo(() => {
@@ -253,6 +260,43 @@ export default function TransaksiPage() {
               </Tombol>
             </div>
 
+            <div className="mt-3 border-t border-slate-100 pt-2">
+              <p
+                id="label-tampilan-transaksi"
+                className="text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+              >
+                Tampilkan berdasarkan
+              </p>
+              <div
+                role="radiogroup"
+                aria-labelledby="label-tampilan-transaksi"
+                className="mt-0.5 flex flex-wrap items-center gap-x-4"
+              >
+                <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="radio"
+                    name="tampilan-transaksi"
+                    value="kategori"
+                    checked={tampilan === "kategori"}
+                    onChange={() => setTampilan("kategori")}
+                    className="h-4 w-4 cursor-pointer accent-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  />
+                  Berdasarkan kategori
+                </label>
+                <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="radio"
+                    name="tampilan-transaksi"
+                    value="tanggal"
+                    checked={tampilan === "tanggal"}
+                    onChange={() => setTampilan("tanggal")}
+                    className="h-4 w-4 cursor-pointer accent-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  />
+                  Berdasarkan tanggal
+                </label>
+              </div>
+            </div>
+
             {bukaFilter ? (
               <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[1fr_1fr_auto]">
                 <Select
@@ -307,96 +351,122 @@ export default function TransaksiPage() {
             />
           ) : (
             <div className="columns-1 gap-4 md:columns-2">
-              {grupKategori.map((grup, gi) => (
-                <Card key={grup.id} className="mb-4 break-inside-avoid overflow-hidden !p-0" indeks={gi}>
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2.5 sm:px-5">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                        style={{
-                          background: `${grup.color}14`,
-                          color: grup.color,
-                        }}
-                      >
-                        <KatIcon name={grup.icon} size={17} />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-800">{grup.nama}</p>
-                        <p className="text-[11px] text-slate-500">{grup.items.length} transaksi</p>
-                      </div>
-                    </div>
-                    <p className={`tnum shrink-0 text-sm font-bold ${grup.tipe === "income" ? "text-emerald-700" : "text-rose-600"}`}>
-                      {grup.tipe === "income" ? "+" : "−"}{formatUang(grup.total)}
-                    </p>
-                  </div>
+              {grupTampilan.map((grup, gi) => {
+                const katGrup =
+                  tampilan === "kategori" ? fund.petaKategori.get(grup.id) : null;
+                const judulGrup =
+                  tampilan === "kategori"
+                    ? katGrup?.name ?? "Lainnya"
+                    : formatTanggal(grup.id);
+                const warnaGrup = katGrup?.color ?? "#64748b";
 
-                  <ul className="divide-y divide-slate-100">
-                    {grup.items.map((t) => {
-                      const akun = fund.petaAkun.get(t.akunId);
-                      return (
-                        <li
-                          key={t.id}
-                          className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-slate-50 sm:gap-4 sm:px-5"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline justify-between gap-1.5 sm:justify-start">
-                              <p className="truncate text-sm text-slate-700">
-                                {t.catatan || "Tanpa catatan"}
-                              </p>
-                              <p
-                                className={`tnum shrink-0 text-sm font-bold sm:hidden ${
-                                  t.type === "income" ? "text-emerald-700" : "text-rose-600"
-                                }`}
-                              >
-                                {t.type === "income" ? "+" : "−"}
-                                {formatUang(t.jumlah)}
+                return (
+                  <Card key={grup.id} className="mb-4 break-inside-avoid overflow-hidden !p-0" indeks={gi}>
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2.5 sm:px-5">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {tampilan === "kategori" ? (
+                          <span
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                            style={{
+                              background: `${warnaGrup}14`,
+                              color: warnaGrup,
+                            }}
+                          >
+                            <KatIcon name={katGrup?.icon ?? ""} size={17} />
+                          </span>
+                        ) : null}
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-800">{judulGrup}</p>
+                          <p className="text-[11px] text-slate-500">{grup.items.length} transaksi</p>
+                        </div>
+                      </div>
+                      {tampilan === "kategori" ? (
+                        <p className={`tnum shrink-0 text-sm font-bold ${grup.tipe === "income" ? "text-emerald-700" : "text-rose-600"}`}>
+                          {grup.tipe === "income" ? "+" : "−"}{formatUang(grup.total)}
+                        </p>
+                      ) : (
+                        <div className="shrink-0 text-right text-[11px] font-bold leading-tight">
+                          {grup.masuk > 0 ? (
+                            <p className="tnum text-emerald-700">+{formatUang(grup.masuk)}</p>
+                          ) : null}
+                          {grup.keluar > 0 ? (
+                            <p className="tnum text-rose-600">−{formatUang(grup.keluar)}</p>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
+
+                    <ul className="divide-y divide-slate-100">
+                      {grup.items.map((t) => {
+                        const akun = fund.petaAkun.get(t.akunId);
+                        const katTrx = fund.petaKategori.get(t.kategoriId);
+                        return (
+                          <li
+                            key={t.id}
+                            className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-slate-50 sm:gap-4 sm:px-5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-1.5 sm:justify-start">
+                                <p className="truncate text-sm text-slate-700">
+                                  {t.catatan || "Tanpa catatan"}
+                                </p>
+                                <p
+                                  className={`tnum shrink-0 text-sm font-bold sm:hidden ${
+                                    t.type === "income" ? "text-emerald-700" : "text-rose-600"
+                                  }`}
+                                >
+                                  {t.type === "income" ? "+" : "−"}
+                                  {formatUang(t.jumlah)}
+                                </p>
+                              </div>
+                              <p className="truncate text-[11px] text-slate-500 sm:text-xs">
+                                {tampilan === "tanggal"
+                                  ? `${katTrx?.name ?? "Lainnya"} • ${akun?.name ?? "-"}`
+                                  : `${formatTanggal(t.tanggal)} • ${akun?.name ?? "-"}`}
                               </p>
                             </div>
-                            <p className="truncate text-[11px] text-slate-500 sm:text-xs">
-                              {formatTanggal(t.tanggal)} • {akun?.name ?? "-"}
+
+                            <p
+                              className={`tnum hidden shrink-0 text-sm font-bold sm:block ${
+                                t.type === "income" ? "text-emerald-700" : "text-rose-600"
+                              }`}
+                            >
+                              {t.type === "income" ? "+" : "−"}
+                              {formatUang(t.jumlah)}
                             </p>
-                          </div>
 
-                          <p
-                            className={`tnum hidden shrink-0 text-sm font-bold sm:block ${
-                              t.type === "income" ? "text-emerald-700" : "text-rose-600"
-                            }`}
-                          >
-                            {t.type === "income" ? "+" : "−"}
-                            {formatUang(t.jumlah)}
-                          </p>
-
-                          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditTrxId(t.id);
-                                setBukaTrx(true);
-                              }}
-                              aria-label={`Ubah transaksi ${grup.nama}`}
-                              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-700 sm:h-10 sm:w-10"
-                            >
-                              <IPencil size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (confirm("Hapus transaksi ini?")) {
-                                  fund.hapusTransaksi(t.id);
-                                }
-                              }}
-                              aria-label={`Hapus transaksi ${grup.nama}`}
-                              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 sm:h-10 sm:w-10"
-                            >
-                              <ITrash size={16} />
-                            </button>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </Card>
-              ))}
+                            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditTrxId(t.id);
+                                  setBukaTrx(true);
+                                }}
+                                aria-label={`Ubah transaksi ${katTrx?.name ?? judulGrup}`}
+                                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-700 sm:h-10 sm:w-10"
+                              >
+                                <IPencil size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (confirm("Hapus transaksi ini?")) {
+                                    fund.hapusTransaksi(t.id);
+                                  }
+                                }}
+                                aria-label={`Hapus transaksi ${katTrx?.name ?? judulGrup}`}
+                                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 sm:h-10 sm:w-10"
+                              >
+                                <ITrash size={16} />
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </>
